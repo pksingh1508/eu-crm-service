@@ -132,7 +132,7 @@ export const verifyOtpAction = async (
 
   cookieStore.delete("pending_session")
 
-  // Keeps the user signed in for the next 2 days, even across browser restarts
+  // Keeps the user signed in for the next 7 days, even across browser restarts
   cookieStore.set(
     createLoginSessionCookie({
       userId: pendingSession.user_id,

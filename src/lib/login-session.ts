@@ -5,11 +5,11 @@ import type { CookieOptions } from "@supabase/ssr"
 import { env } from "./env"
 
 // After a successful password + OTP login, admins and team members stay signed
-// in for 2 days, even if they close the browser. The cookie is signed so it
+// in for 7 days, even if they close the browser. The cookie is signed so it
 // can't be forged or extended, and src/proxy.ts only accepts a Supabase session
 // that comes with a valid one.
 export const LOGIN_SESSION_COOKIE = "otp_verified"
-const LOGIN_SESSION_MAX_AGE_SECONDS = 2 * 24 * 60 * 60
+const LOGIN_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 
 type LoginSession = {
   userId: string

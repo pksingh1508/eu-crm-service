@@ -12,7 +12,7 @@ import {
 // Runs before every request. Supabase access tokens expire after an hour and
 // Server Components can't write cookies, so this is where the session gets
 // refreshed and saved. It also ends any Supabase session that doesn't come with
-// a valid login session (OTP never completed, or the 2 days are over).
+// a valid login session (OTP never completed, or the 7 days are over).
 export const proxy = async (request: NextRequest) => {
   const loginSession = readLoginSession(
     request.cookies.get(LOGIN_SESSION_COOKIE)?.value
