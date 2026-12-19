@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
+import { fieldClassName } from "@/components/ui/field-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,9 +81,6 @@ const plainTextToHtml = (text: string) =>
     .split(/\n{2,}/)
     .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br />")}</p>`)
     .join("");
-
-const fieldClassName =
-  "h-10 rounded-lg transition-[border-color,box-shadow] duration-200 focus:border-brand focus:ring-4 focus:ring-brand/15 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15";
 
 const EmailComposer = ({
   lead,

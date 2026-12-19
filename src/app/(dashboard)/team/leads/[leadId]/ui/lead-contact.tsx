@@ -1,6 +1,6 @@
 import { Building2, Mail, Phone, type LucideIcon } from "lucide-react"
 
-import CopyButton from "./copy-button"
+import CopyButton from "@/components/ui/copy-button"
 import LeadCard from "./lead-card"
 
 const ContactRow = ({

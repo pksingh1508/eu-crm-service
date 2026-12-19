@@ -1328,8 +1328,8 @@ const EmailTemplateManager = ({
                 <div key={previewTab} className="motion-safe:animate-fade-in">
                   {previewTab === "html" ? (
                     <div className="mx-auto max-w-[640px] overflow-hidden rounded-lg border bg-white shadow-xs">
-                      <div className="border-b px-6 py-3 text-sm">
-                        <span className="text-muted-foreground">Subject: </span>
+                      <div className="border-b border-neutral-200 px-6 py-3 text-sm text-neutral-900">
+                        <span className="text-neutral-500">Subject: </span>
                         <span className="font-medium">
                           {subject || "(No subject)"}
                         </span>

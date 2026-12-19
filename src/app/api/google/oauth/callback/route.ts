@@ -102,28 +102,50 @@ export const GET = async (request: Request) => {
     const resolvedEmail = profile.emailAddress ?? pending.email;
     const supabaseAdmin = getSupabaseAdminClient();
 
-    const { error: upsertError } = await supabaseAdmin
-      .from("workspace_emails")
-      .upsert({
-        email: pending.email,
-        google_account_id: resolvedEmail,
-        display_name: pending.displayName,
-        access_token: tokens.accessToken,
-        refresh_token: tokens.refreshToken,
-        token_expires_at: tokens.expiryDate
-          ? new Date(tokens.expiryDate).toISOString()
-          : null,
-        token_scope: tokens.scope ?? null,
-        token_type: tokens.tokenType ?? null,
-        created_by: pending.userId,
-        is_active: true
-      });
+    const mailbox = {
+      google_account_id: resolvedEmail,
+      display_name: pending.displayName,
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+      token_expires_at: tokens.expiryDate
+        ? new Date(tokens.expiryDate).toISOString()
+        : null,
+      token_scope: tokens.scope ?? null,
+      token_type: tokens.tokenType ?? null,
+      is_active: true
+    };
 
-    if (upsertError) {
-      throw upsertError;
+    // Connecting a mailbox again renews it, and it stays assigned to the same
+    // team members
+    const { data: renewed, error: renewError } = await supabaseAdmin
+      .from("workspace_emails")
+      .update(mailbox)
+      .eq("email", pending.email)
+      .select("id");
+
+    if (renewError) {
+      throw renewError;
     }
 
-    const response = redirectTo("/admin/workspace-emails?status=linked");
+    const isRenewed = renewed.length > 0;
+
+    if (!isRenewed) {
+      const { error: insertError } = await supabaseAdmin
+        .from("workspace_emails")
+        .insert({
+          ...mailbox,
+          email: pending.email,
+          created_by: pending.userId
+        });
+
+      if (insertError) {
+        throw insertError;
+      }
+    }
+
+    const response = redirectTo(
+      `/admin/workspace-emails?status=${isRenewed ? "refreshed" : "linked"}`
+    );
     response.cookies.delete("workspace_oauth_state");
     return response;
   } catch (error: any) {

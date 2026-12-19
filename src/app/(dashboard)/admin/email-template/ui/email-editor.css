@@ -189,7 +189,10 @@
 .email-editor .ql-container.ql-snow {
   border: 1px solid var(--border);
   border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
-  background: var(--background);
+  /* White in dark mode too: emails arrive on white, and the text colors picked
+     here have to look the same there */
+  background: #fff;
+  color: #111;
   font-size: 14px;
 }
 
@@ -205,7 +208,7 @@
 .email-editor .ql-editor::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  background: rgb(0 0 0 / 0.2);
   background-clip: padding-box;
 }
 

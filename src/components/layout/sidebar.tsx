@@ -223,8 +223,7 @@ const Sidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
       </nav>
 
       <div className="shrink-0 space-y-3 p-3">
-        {/* Admin pages don't support dark mode yet, see ThemeProvider */}
-        {role === "team" ? <ThemeSwitch /> : null}
+        <ThemeSwitch />
         <div className="px-2 pt-1 leading-tight">
           <p className="text-sm font-semibold tracking-tight">Good day!</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
