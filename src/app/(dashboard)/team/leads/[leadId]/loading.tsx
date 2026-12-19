@@ -1,7 +1,7 @@
+import LeadCard from "@/components/leads/lead-card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import BackToLeads from "./ui/back-to-leads"
-import LeadCard from "./ui/lead-card"
 
 const RowSkeleton = () => (
   <div className="flex items-center gap-3">

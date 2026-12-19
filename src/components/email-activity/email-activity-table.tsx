@@ -7,6 +7,7 @@ import ClearFiltersButton from "@/components/list/clear-filters-button"
 import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { buildLeadPanelHref } from "@/lib/leads"
 import { cn } from "@/lib/utils"
 import type { EmailActivityItem } from "@/server/email-activity/queries"
 
@@ -19,7 +20,7 @@ import {
 import EmailDetailsSheet from "./email-details-sheet"
 
 // "all": everyone's emails, for admins. "own": a team member's own emails, so
-// there's no Sent by column, and each email links to its lead.
+// there's no Sent by column.
 export type EmailActivityScope = "all" | "own"
 
 const emptyTexts: Record<
@@ -244,9 +245,11 @@ const EmailActivityTable = ({
         }}
         showSender={scope === "all"}
         leadHref={
-          scope === "own" && activeItem?.leadId
+          !activeItem?.leadId
+            ? undefined
+            : scope === "own"
             ? `/team/leads/${activeItem.leadId}`
-            : undefined
+            : buildLeadPanelHref(activeItem.leadId)
         }
       />
     </>

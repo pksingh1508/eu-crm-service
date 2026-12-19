@@ -53,6 +53,10 @@ export const parseLeadsSearchParams = (
 export const buildLeadsHref = (params: LeadsSearchParams) =>
   buildListHref(LEADS_PATH, params, LEADS_DEFAULTS)
 
+// The admin list with one lead opened next to it
+export const buildLeadPanelHref = (leadId: string) =>
+  `${LEADS_PATH}?lead=${leadId}`
+
 // A team member's list ("My leads") uses the same search params
 export const TEAM_LEADS_PATH = "/team/leads"
 

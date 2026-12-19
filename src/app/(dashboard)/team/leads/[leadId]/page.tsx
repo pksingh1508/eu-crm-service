@@ -1,34 +1,19 @@
 import { redirect } from "next/navigation"
 
+import LeadCard from "@/components/leads/lead-card"
+import LeadContact from "@/components/leads/lead-contact"
+import LeadSource from "@/components/leads/lead-source"
 import LeadStatusBadge from "@/components/leads/lead-status-badge"
+import LeadTimeline from "@/components/leads/lead-timeline"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
+import { getLead, getLeadEvents } from "@/server/leads/details"
 
 import BackToLeads from "./ui/back-to-leads"
 import EmailComposer from "./ui/email-composer"
-import LeadCard from "./ui/lead-card"
-import LeadContact from "./ui/lead-contact"
-import LeadSource from "./ui/lead-source"
-import LeadTimeline, { type LeadEvent } from "./ui/lead-timeline"
 import SendEmailButton from "./ui/send-email-button"
-
-type LeadDetails = {
-  id: string
-  name: string
-  email: string | null
-  company: string | null
-  phone: string | null
-  notes: string | null
-  message: string | null
-  status: string
-  source: Record<string, unknown> | null
-  created_at: string
-  updated_at: string
-}
-
-type LeadEventRow = Omit<LeadEvent, "actor"> & { actor_id: string | null }
 
 const getLeadsReturnHref = (returnTo?: string) => {
   if (!returnTo) {
@@ -46,48 +31,6 @@ const getLeadsReturnHref = (returnTo?: string) => {
   } catch {
     return "/team/leads"
   }
-}
-
-const getLeadEvents = async (
-  leadId: string,
-  userId: string
-): Promise<LeadEvent[]> => {
-  const supabaseAdmin = getSupabaseAdminClient()
-  const { data, error } = await supabaseAdmin
-    .from("lead_events")
-    // Only what the timeline shows; the payload also holds the email's HTML
-    .select(
-      "id, event_type, created_at, actor_id, subject:payload->>subject, body:payload->>textBody, message:payload->>message, status:payload->>status"
-    )
-    .eq("lead_id", leadId)
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    console.error("[team-lead-detail] failed to load events", error)
-  }
-
-  const events = (data ?? []) as unknown as LeadEventRow[]
-  const actorIds = [
-    ...new Set(events.flatMap(({ actor_id }) => (actor_id ? [actor_id] : [])))
-  ]
-  const names = new Map<string, string>()
-
-  if (actorIds.length > 0) {
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, full_name, email")
-      .in("id", actorIds)
-
-    profiles?.forEach((profile) =>
-      names.set(profile.id, profile.full_name || profile.email)
-    )
-  }
-
-  return events.map(({ actor_id, ...event }) => ({
-    ...event,
-    actor:
-      actor_id === userId ? "you" : actor_id ? names.get(actor_id) ?? null : null
-  }))
 }
 
 const LeadDetailPage = async ({
@@ -113,30 +56,23 @@ const LeadDetailPage = async ({
     redirect("/login")
   }
 
+  const lead = await getLead(leadId).catch((error) => {
+    console.error("[team-lead-detail] load error", error)
+    return null
+  })
+
+  if (!lead) {
+    redirect("/team/leads")
+  }
+
   const supabaseAdmin = getSupabaseAdminClient()
-
-  const { data: leadData, error: leadError } = await supabaseAdmin
-    .from("leads")
-    .select(
-      "id, name, email, company, phone, notes, message, status, source, created_at, updated_at"
-    )
-    .eq("id", leadId)
-    .maybeSingle()
-
-  if (leadError) {
-    console.error("[team-lead-detail] load error", leadError)
-    redirect("/team/leads")
-  }
-
-  if (!leadData) {
-    redirect("/team/leads")
-  }
-
-  const lead = leadData as LeadDetails
-
   const [events, { data: profileData }, { data: templatesData }] =
     await Promise.all([
-      getLeadEvents(lead.id, user.id),
+      // The rest of the page is still useful without the history
+      getLeadEvents(lead.id, user.id).catch((error) => {
+        console.error("[team-lead-detail] failed to load events", error)
+        return []
+      }),
       supabaseAdmin
         .from("profiles")
         .select("workspace_email_id")

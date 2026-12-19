@@ -11,6 +11,7 @@ import {
   LEADS_PATH,
   parseLeadsSearchParams
 } from "@/lib/leads"
+import { firstValue, type RawSearchParams } from "@/lib/list-params"
 import { getLeadsPage } from "@/server/leads/queries"
 
 import LeadsHeader from "./ui/leads-header"
@@ -19,9 +20,10 @@ import LeadsTable from "./ui/leads-table"
 const AdminLeadsPage = async ({
   searchParams
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
+  searchParams: Promise<RawSearchParams>
 }) => {
-  const params = parseLeadsSearchParams(await searchParams)
+  const rawParams = await searchParams
+  const params = parseLeadsSearchParams(rawParams)
   // Errors are shown by error.tsx, with a "Try again" button
   const { leads, total, pageCount, statusCounts } = await getLeadsPage(params)
 
@@ -58,6 +60,7 @@ const AdminLeadsPage = async ({
             statusCounts={statusCounts}
             showStatusGroups={params.status === "all"}
             hasFilters={params.query !== "" || params.status !== "all"}
+            openLeadId={firstValue(rawParams.lead)}
           />
           {total > 0 ? (
             <ListPagination total={total} pageCount={pageCount} />

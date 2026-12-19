@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Inbox } from "lucide-react"
 
 import {
@@ -10,6 +11,7 @@ import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
+import { buildLeadPanelHref } from "@/lib/leads"
 import { cn } from "@/lib/utils"
 import {
   RECENT_LEADS_LIMIT,
@@ -44,24 +46,26 @@ export const RecentLeads = ({
       ) : (
         <ul className="divide-y">
           {leads.map((lead) => (
-            <li
-              key={lead.id}
-              className={cn(panelRowClassName, panelRowHoverClassName)}
-            >
-              <InitialsAvatar name={lead.name} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{lead.name}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {lead.email ?? "No email"}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <LeadStatusBadge status={lead.status} />
-                <RelativeTime
-                  date={lead.created_at}
-                  className="text-xs text-muted-foreground"
-                />
-              </div>
+            <li key={lead.id}>
+              <Link
+                href={buildLeadPanelHref(lead.id)}
+                className={cn(panelRowClassName, panelRowHoverClassName)}
+              >
+                <InitialsAvatar name={lead.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{lead.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {lead.email ?? "No email"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <LeadStatusBadge status={lead.status} />
+                  <RelativeTime
+                    date={lead.created_at}
+                    className="text-xs text-muted-foreground"
+                  />
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

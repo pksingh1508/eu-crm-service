@@ -1,4 +1,4 @@
-import { Inbox, SearchX } from "lucide-react"
+import { ChevronRight, Inbox, SearchX } from "lucide-react"
 import { Fragment } from "react"
 
 import LeadAvatar from "@/components/leads/lead-avatar"
@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getLeadStatusLabel, type LeadStatusFilter } from "@/lib/leads"
 import { cn, formatNumber } from "@/lib/utils"
 import type { LeadListItem } from "@/server/leads/queries"
+
+import { LeadPanelProvider, LeadPanelRow } from "./lead-panel"
 
 // On narrow screens only the Lead column shows, with the status and date
 // inside it; the other columns appear as the content area gets wider.
@@ -53,7 +55,7 @@ const LeadsTableHead = () => (
       <th scope="col" className={cn(headCellClassName, columns.sentBy)}>
         Sent by
       </th>
-      <th scope="col" className={cn(headCellClassName, columns.added)}>
+      <th scope="col" className={cn(headCellClassName, columns.added, "pr-13")}>
         Added
       </th>
     </tr>
@@ -76,7 +78,8 @@ const StatusGroupRow = ({ label, count }: { label: string; count: number }) => (
 )
 
 const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
-  <tr
+  <LeadPanelRow
+    leadId={lead.id}
     className="border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in"
     // The first rows fade in one after another
     style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
@@ -85,7 +88,14 @@ const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
       <div className="flex items-center gap-3">
         <LeadAvatar name={lead.name} status={lead.status} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{lead.name}</p>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            data-lead-id={lead.id}
+            className="block max-w-full truncate rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {lead.name}
+          </button>
           <p className="truncate text-xs text-muted-foreground">
             {lead.email ?? "No email"}
           </p>
@@ -117,9 +127,15 @@ const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
       </span>
     </td>
     <td className={cn(cellClassName, columns.added)}>
-      <RelativeTime date={lead.created_at} className="text-muted-foreground" />
+      <span className="flex items-center justify-end gap-4">
+        <RelativeTime date={lead.created_at} className="text-muted-foreground" />
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground/60 transition duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
+        />
+      </span>
     </td>
-  </tr>
+  </LeadPanelRow>
 )
 
 type LeadsTableProps = {
@@ -129,15 +145,17 @@ type LeadsTableProps = {
   statusCounts: Record<LeadStatusFilter, number>
   showStatusGroups: boolean
   hasFilters: boolean
+  // Opened right away, from a link such as /admin/leads?lead=…
+  openLeadId?: string
 }
 
-const LeadsTable = ({
+const LeadsTableContent = ({
   leads,
   resultKey,
   statusCounts,
   showStatusGroups,
   hasFilters
-}: LeadsTableProps) => {
+}: Omit<LeadsTableProps, "openLeadId">) => {
   if (leads.length === 0) {
     return hasFilters ? (
       <EmptyState
@@ -190,6 +208,12 @@ const LeadsTable = ({
   )
 }
 
+const LeadsTable = ({ openLeadId, ...props }: LeadsTableProps) => (
+  <LeadPanelProvider leads={props.leads} initialLeadId={openLeadId}>
+    <LeadsTableContent {...props} />
+  </LeadPanelProvider>
+)
+
 export const LeadsTableSkeleton = () => (
   <table className="w-full text-sm">
     <LeadsTableHead />
@@ -225,7 +249,7 @@ export const LeadsTableSkeleton = () => (
             <Skeleton className="h-3.5 w-32" />
           </td>
           <td className={cn(cellClassName, columns.added)}>
-            <Skeleton className="ml-auto h-3.5 w-20" />
+            <Skeleton className="ml-auto mr-8 h-3.5 w-20" />
           </td>
         </tr>
       ))}
