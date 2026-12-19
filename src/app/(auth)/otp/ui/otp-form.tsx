@@ -72,7 +72,7 @@ const OtpForm = () => {
       </div>
 
       <p className="mt-6 animate-rise text-center text-xs text-white/60 [animation-delay:320ms] motion-reduce:animate-none">
-        Didn&apos;t get it? Check your spam folder or{" "}
+        No code at the office? Check the spam folder or{" "}
         <Link
           href="/login"
           className="rounded-sm font-medium text-white underline decoration-white/30 underline-offset-4 outline-none transition-colors hover:decoration-[#facc05] focus-visible:ring-2 focus-visible:ring-[#facc05]/70"

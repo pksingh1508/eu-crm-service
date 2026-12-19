@@ -101,7 +101,7 @@ const LoginForm = () => {
       </div>
 
       <p className="mt-6 animate-rise text-center text-xs text-white/60 [animation-delay:380ms] motion-reduce:animate-none">
-        We&apos;ll email you a one-time passcode to finish signing in.
+        We&apos;ll email a one-time passcode to the office to finish signing in.
       </p>
     </form>
   )

@@ -184,9 +184,8 @@ CREATE POLICY "Admins can update all profiles"
     )
   );
 
-CREATE POLICY "Users can update own profile"
-  ON profiles FOR UPDATE
-  USING (id = auth.uid());
+-- Users can't update their own profile on purpose: that would let them change
+-- their own role to admin.
 
 CREATE POLICY "Admins can delete profiles"
   ON profiles FOR DELETE
@@ -209,9 +208,7 @@ CREATE POLICY "Admins can manage workspace emails"
     )
   );
 
-CREATE POLICY "Team can view workspace emails"
-  ON workspace_emails FOR SELECT
-  USING (auth.uid() IS NOT NULL);
+-- The team has no access on purpose: this table holds the Gmail tokens.
 
 -- ============================================
 -- TEAM ASSIGNMENTS POLICIES
@@ -301,9 +298,8 @@ CREATE POLICY "Users can view own OTP requests"
   ON otp_requests FOR SELECT
   USING (user_id = auth.uid());
 
-CREATE POLICY "Service role can manage OTP requests"
-  ON otp_requests FOR ALL
-  USING (true);
+-- No write policy on purpose: the server uses the service role key, which skips
+-- RLS. A policy with USING (true) would open this table to everyone.
 
 -- ============================================
 -- HELPER FUNCTIONS
