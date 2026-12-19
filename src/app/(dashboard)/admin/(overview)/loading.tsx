@@ -1,6 +1,7 @@
 import { StatCardSkeleton } from "@/components/ui/stat-card";
 
 import DashboardHeader from "./ui/dashboard-header";
+import { LeadIntakeCardSkeleton } from "./ui/lead-intake-card";
 import { RecentLeadsSkeleton } from "./ui/recent-leads";
 import { TeamActivitySkeleton } from "./ui/team-activity";
 
@@ -14,10 +15,10 @@ const AdminDashboardLoading = () => (
       Loading dashboard…
     </p>
 
-    <div className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-3">
+    <div className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-4">
+      <LeadIntakeCardSkeleton className="@xl:col-span-2" />
       <StatCardSkeleton />
       <StatCardSkeleton />
-      <StatCardSkeleton className="@xl:col-span-2 @4xl:col-span-1" />
     </div>
 
     <div className="grid gap-4 md:gap-6 @4xl:grid-cols-5">

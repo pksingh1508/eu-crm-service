@@ -11,16 +11,10 @@ import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-
-type LeadRow = {
-  id: string
-  name: string
-  email: string | null
-  status: string
-  created_at: string
-}
-
-export const RECENT_LEADS_LIMIT = 8
+import {
+  RECENT_LEADS_LIMIT,
+  type RecentLead
+} from "@/server/admin-dashboard/queries"
 
 const panel = {
   title: "Recent leads",
@@ -32,16 +26,17 @@ export const RecentLeads = ({
   leads,
   className
 }: {
-  leads: LeadRow[]
+  leads: RecentLead[]
   className?: string
 }) => (
   <DashboardPanel {...panel} className={className}>
     <div
-      className="motion-safe:animate-fade-in-up"
+      className="flex flex-1 flex-col motion-safe:animate-fade-in-up"
       style={{ animationDelay: "240ms" }}
     >
       {leads.length === 0 ? (
         <EmptyState
+          className="flex-1"
           icon={Inbox}
           title="No leads yet"
           description="New leads will appear here as soon as they're captured."
