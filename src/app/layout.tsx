@@ -5,7 +5,8 @@ import AuthProvider from "./providers/auth-provider";
 import "./globals.css";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { Toaster } from "sonner";
+import ThemeProvider from "@/components/theme/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -64,15 +65,22 @@ const RootLayout = async ({
   const initialUser = user ? { id: user.id, email: user.email ?? null } : null;
 
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable}`}
+      // next-themes sets the theme class before React loads
+      suppressHydrationWarning
+    >
       <body>
         <AuthProvider
           initialUser={initialUser}
           initialRole={initialRole}
           initialWorkspaceEmailId={workspaceEmailId}
         >
-          {children}
-          <Toaster richColors position="top-right" />
+          <ThemeProvider>
+            {children}
+            <Toaster richColors position="top-right" />
+          </ThemeProvider>
         </AuthProvider>
       </body>
     </html>

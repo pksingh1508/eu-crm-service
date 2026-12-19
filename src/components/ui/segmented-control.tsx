@@ -40,7 +40,7 @@ const SegmentedControl = <T extends string>({
           className={cn(
             "inline-flex h-8 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 @3xl:flex-none",
             isActive
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-background text-foreground shadow-sm dark:bg-foreground/10"
               : "text-muted-foreground hover:text-foreground"
           )}
         >

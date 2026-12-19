@@ -25,7 +25,7 @@ const trendIcon: Record<TrendDirection, typeof ArrowUpRight> = {
 }
 
 const trendBadge: Record<TrendDirection, string> = {
-  up: "bg-primary text-primary-foreground",
+  up: "bg-brand text-brand-foreground",
   down: "bg-destructive/10 text-destructive",
   neutral: "bg-muted text-muted-foreground"
 }
@@ -54,7 +54,7 @@ const StatCard = ({
           {title}
         </p>
         {icon ? (
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground [&_svg]:size-4">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/20 text-brand-ink dark:bg-brand/10 [&_svg]:size-4">
             {icon}
           </div>
         ) : null}

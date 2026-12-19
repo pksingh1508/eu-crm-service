@@ -1,25 +1,23 @@
 "use client";
 
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toast } from "sonner";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  FileText,
   Inbox,
   LayoutDashboard,
-  LogOut,
   Mail,
-  Users,
-  FileText
+  Users
 } from "lucide-react";
 
+import ThemeSwitch from "@/components/theme/theme-switch";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useAuthStore, type UserRole } from "@/stores/auth-store";
-import { logoutAction } from "@/server/auth/actions";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import Image from "next/image";
+
+import AccountCard from "./account-card";
 
 type NavItem = {
   href: string;
@@ -105,128 +103,140 @@ const NavItemPendingIndicator = () => {
   );
 };
 
-const SidebarNavItem = ({ item }: { item: NavItem }) => {
-  const pathname = usePathname();
-  const isExactMatch = pathname === item.href;
-  const segments = item.href.split("/").filter(Boolean);
-  const allowNestedMatch = segments.length > 1;
-  const isNestedRoute =
-    allowNestedMatch && !isExactMatch && pathname?.startsWith(`${item.href}/`);
-  const isActive = isExactMatch || Boolean(isNestedRoute);
-
-  const Icon = item.icon;
+const isItemActive = (item: NavItem, pathname: string) => {
+  // "/team" and "/admin" are dashboards, not parents of the other pages
+  const hasNestedPages = item.href.split("/").filter(Boolean).length > 1;
 
   return (
-    <Link
-      href={item.href}
-      title={item.description}
-      aria-current={isActive ? "page" : undefined}
-      className={cn(
-        "group flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-200",
-        isActive
-          ? "bg-primary text-primary-foreground shadow-sm"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-      )}
-    >
-      <Icon
-        className={cn(
-          "size-4 shrink-0 transition-colors duration-200",
-          isActive
-            ? "text-primary-foreground"
-            : "text-muted-foreground group-hover:text-foreground"
-        )}
-      />
-      <span className="truncate">{item.label}</span>
-      <NavItemPendingIndicator />
-    </Link>
+    pathname === item.href ||
+    (hasNestedPages && pathname.startsWith(`${item.href}/`))
   );
 };
 
-const Sidebar = ({ className }: { className?: string }) => {
-  const role = useAuthStore((state) => state.role);
-  const clearAuth = useAuthStore((state) => state.clear);
-  const router = useRouter();
-  const [isLoggingOut, startLogout] = useTransition();
+export const SidebarBrand = () => (
+  <div className="flex min-w-0 items-center gap-3">
+    <Image
+      src="/euLogo.jpeg"
+      alt=""
+      width={36}
+      height={36}
+      className="size-9 rounded-[10px] shadow-sm ring-1 ring-black/10 dark:ring-white/15"
+      priority
+    />
+    <div className="min-w-0 leading-tight">
+      <p className="truncate text-sm font-semibold tracking-tight">EU CRM</p>
+      <p className="truncate text-xs text-muted-foreground">
+        Lead engagement workspace
+      </p>
+    </div>
+  </div>
+);
 
-  const navItems = role ? NAVIGATION[role] : [];
-
-  const handleLogout = () => {
-    startLogout(async () => {
-      try {
-        await logoutAction();
-        clearAuth();
-        toast.success("Logout successfully");
-        router.push("/login");
-      } catch (error) {
-        console.error("[sidebar] logout failed", error);
-      }
-    });
-  };
+const SidebarNav = ({
+  items,
+  onNavigate
+}: {
+  items: NavItem[];
+  onNavigate?: () => void;
+}) => {
+  const pathname = usePathname();
+  const activeIndex = items.findIndex((item) => isItemActive(item, pathname));
 
   return (
-    <aside
-      className={cn(
-        "hidden w-64 shrink-0 border-r bg-background md:flex md:flex-col",
-        className
-      )}
-    >
-      <div className="flex h-16 shrink-0 items-center gap-3 border-b px-5">
-        <Image
-          src="/euLogo.jpeg"
-          alt="EU CRM Logo"
-          width={32}
-          height={32}
-          className="size-8 rounded-lg"
-          priority
-        />
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-semibold tracking-tight">
-            EU CRM
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            Lead engagement workspace
-          </p>
-        </div>
+    <ul className="relative">
+      {/* Slides to the current page. Every item is 2.5rem high. */}
+      <li
+        aria-hidden="true"
+        role="presentation"
+        className={cn(
+          "absolute inset-x-0 top-0 h-10 rounded-lg border bg-card shadow-xs transition-[translate,opacity] duration-500 ease-out-expo motion-reduce:transition-none",
+          "before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-brand",
+          activeIndex < 0 && "opacity-0"
+        )}
+        style={{ translate: `0 ${Math.max(activeIndex, 0) * 2.5}rem` }}
+      />
+      {items.map((item, index) => {
+        const isActive = index === activeIndex;
+        const Icon = item.icon;
+
+        return (
+          <li key={item.href} className="relative">
+            <Link
+              href={item.href}
+              title={item.description}
+              aria-current={isActive ? "page" : undefined}
+              onClick={onNavigate}
+              className={cn(
+                "group flex h-10 items-center gap-3 rounded-lg px-3.5 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                isActive
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon
+                className={cn(
+                  "size-4 shrink-0 transition-[color,translate] duration-300 ease-out-expo",
+                  isActive ? "text-brand-ink" : "group-hover:translate-x-0.5"
+                )}
+              />
+              <span className="truncate">{item.label}</span>
+              <NavItemPendingIndicator />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <p className="px-3.5 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+    {children}
+  </p>
+);
+
+// Fills its container: the fixed column on desktop, the menu on small screens
+const Sidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
+  const role = useAuthStore((state) => state.role);
+  const navItems = role ? NAVIGATION[role] : [];
+
+  return (
+    <div className="relative isolate flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-56 bg-[radial-gradient(90%_100%_at_0%_0%,color-mix(in_oklab,var(--brand)_16%,transparent),transparent)]"
+      />
+
+      <div className="flex shrink-0 items-center px-5 pb-6 pt-5">
+        <SidebarBrand />
       </div>
-      <nav
-        aria-label="Main navigation"
-        className="flex-1 overflow-y-auto px-3 py-5"
-      >
+
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3">
         {navItems.length > 0 ? (
           <>
-            <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+            <SectionLabel>
               {role === "admin" ? "Admin" : "Workspace"}
-            </p>
-            <ul className="space-y-1">
-              {navItems.map((item) => (
-                <li key={item.href}>
-                  <SidebarNavItem item={item} />
-                </li>
-              ))}
-            </ul>
+            </SectionLabel>
+            <SidebarNav items={navItems} onNavigate={onNavigate} />
           </>
-        ) : (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            No navigation available.
-          </p>
-        )}
+        ) : null}
       </nav>
-      <div className="border-t p-3">
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full justify-start gap-3 px-3 text-muted-foreground hover:text-foreground"
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-        >
-          {isLoggingOut ? <Spinner /> : <LogOut />}
-          {isLoggingOut ? "Signing out…" : "Log out"}
-        </Button>
-        <p className="mt-2 px-3 text-xs text-muted-foreground/80">
+
+      <div className="shrink-0 space-y-3 p-3">
+        {/* Admin pages don't support dark mode yet, see ThemeProvider */}
+        {role === "team" ? <ThemeSwitch /> : null}
+        <div className="px-2 pt-1 leading-tight">
+          <p className="text-sm font-semibold tracking-tight">Good day!</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Welcome back to EU CRM
+          </p>
+        </div>
+        <AccountCard />
+        <p className="px-2 text-[11px] text-muted-foreground">
           &copy; {new Date().getFullYear()} EU Careers Serwis
         </p>
       </div>
-    </aside>
+    </div>
   );
 };
 

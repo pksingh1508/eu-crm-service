@@ -23,8 +23,8 @@ const EVENT_LABELS: Record<string, string> = {
 const LeadTimeline = ({ events }: { events: LeadEventRow[] }) => {
   if (events.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-sm text-slate-500">
+      <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
+        <p className="text-sm text-muted-foreground">
           No activity logged for this lead yet.
         </p>
       </div>
@@ -32,8 +32,8 @@ const LeadTimeline = ({ events }: { events: LeadEventRow[] }) => {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">Timeline</h2>
+    <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
+      <h2 className="text-lg font-semibold">Timeline</h2>
       <ol className="mt-4 space-y-6">
         {events.map((event) => {
           const label =
@@ -52,16 +52,16 @@ const LeadTimeline = ({ events }: { events: LeadEventRow[] }) => {
 
           return (
             <li key={event.id} className="relative pl-6">
-              <span className="absolute left-0 top-1 h-2 w-2 rounded-full bg-slate-400" />
+              <span className="absolute left-0 top-1 h-2 w-2 rounded-full bg-brand" />
               <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold">
                   {label}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   {timestamp} - {actor}
                 </p>
                 {description ? (
-                  <p className="text-sm text-slate-600">{description}</p>
+                  <p className="text-sm text-muted-foreground">{description}</p>
                 ) : null}
               </div>
             </li>

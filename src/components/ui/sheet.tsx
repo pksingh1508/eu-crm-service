@@ -5,21 +5,26 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
 
-// A panel that slides in from the right, over a dimmed page
+// A panel that slides in from the right (or left), over a dimmed page
 const Sheet = DialogPrimitive.Root
 
 const SheetClose = DialogPrimitive.Close
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    side?: "left" | "right"
+  }
+>(({ className, children, side = "right", ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l bg-background shadow-2xl outline-none motion-safe:data-[state=closed]:animate-sheet-out motion-safe:data-[state=open]:animate-sheet-in",
+        "fixed inset-y-0 z-50 flex w-full max-w-xl flex-col bg-background shadow-2xl outline-none motion-safe:data-[state=closed]:animate-sheet-out motion-safe:data-[state=open]:animate-sheet-in",
+        side === "right"
+          ? "right-0 border-l [--sheet-offset:100%]"
+          : "left-0 border-r [--sheet-offset:-100%]",
         className
       )}
       {...props}

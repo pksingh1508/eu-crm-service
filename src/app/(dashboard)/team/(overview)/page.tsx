@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { Inbox, Mail, Send } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 
 import StatCard from "@/components/ui/stat-card";
 import { formatTimeAgo } from "@/lib/dates";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { cn, formatNumber } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 
 import {
   LEADS_QUEUE_LIMIT,
@@ -18,6 +18,7 @@ import {
   type RecentEmail
 } from "./ui/recent-emails";
 import TeamDashboardHeader from "./ui/team-dashboard-header";
+import { WaitingLeadsCard } from "./ui/waiting-leads-card";
 
 const DAY_MS = 86_400_000;
 
@@ -136,22 +137,6 @@ const TeamDashboardPage = async () => {
           ? `Last one ${formatTimeAgo(lastSentAt)}`
           : "No emails sent yet"
       }
-    },
-    {
-      title: "New leads",
-      value: formatNumber(dashboard.waitingLeads),
-      subtitle: "Waiting for a first email",
-      icon: <Inbox />,
-      trend:
-        dashboard.newToday > 0
-          ? {
-              direction: "up" as const,
-              value: `${formatNumber(dashboard.newToday)} in the last 24 hours`
-            }
-          : {
-              direction: "neutral" as const,
-              value: "None in the last 24 hours"
-            }
     }
   ];
 
@@ -163,18 +148,19 @@ const TeamDashboardPage = async () => {
 
       <section
         aria-label="Key metrics"
-        className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-3"
+        className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-4"
       >
+        <WaitingLeadsCard
+          count={dashboard.waitingLeads}
+          newToday={dashboard.newToday}
+          className="motion-safe:animate-fade-in-up @xl:col-span-2"
+        />
         {statCards.map((card, index) => (
           <StatCard
             key={card.title}
             {...card}
-            className={cn(
-              "motion-safe:animate-fade-in-up",
-              // On two columns, the last card takes the full row
-              index === statCards.length - 1 && "@xl:col-span-2 @4xl:col-span-1"
-            )}
-            style={{ animationDelay: `${index * 70}ms` }}
+            className="motion-safe:animate-fade-in-up"
+            style={{ animationDelay: `${(index + 1) * 70}ms` }}
           />
         ))}
       </section>

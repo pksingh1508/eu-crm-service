@@ -55,11 +55,12 @@ export const RecentEmails = ({
 }) => (
   <DashboardPanel {...panel} className={className}>
     <div
-      className="motion-safe:animate-fade-in-up"
+      className="flex flex-1 flex-col motion-safe:animate-fade-in-up"
       style={{ animationDelay: "240ms" }}
     >
       {emails.length === 0 ? (
         <EmptyState
+          className="flex-1"
           icon={MailX}
           title="No emails yet"
           description="Emails you send to leads will show up here."

@@ -211,7 +211,7 @@ const EmailComposer = ({
     <Dialog open={isOpen} onOpenChange={closeEmailComposer}>
       <DialogContent className="max-w-2xl sm:max-w-3xl w-[95vw] overflow-hidden p-0">
         <div className="flex max-h-[calc(100vh-4rem)] flex-col">
-          <div className="space-y-2 border-b border-slate-200 p-6">
+          <div className="space-y-2 border-b p-6">
             <DialogHeader className="space-y-2">
               <DialogTitle>Send email to {lead.name ?? lead.email}</DialogTitle>
               <DialogDescription>
@@ -224,22 +224,24 @@ const EmailComposer = ({
           <div className="flex-1 overflow-y-auto px-6 pb-6">
             <div className="space-y-4 pb-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-slate-700">
+                <label className="text-sm font-medium text-foreground">
                   Template
                 </label>
                 <Select
                   value={selectedTemplateId ?? ""}
                   onValueChange={handleTemplateChange}
+                  disabled={templates.length === 0}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a template (optional)" />
+                    <SelectValue
+                      placeholder={
+                        templates.length === 0
+                          ? "No templates available"
+                          : "Choose a template (optional)"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {templates.length === 0 ? (
-                      <SelectItem value="" disabled>
-                        No templates available
-                      </SelectItem>
-                    ) : null}
                     {templates.map((template) => (
                       <SelectItem key={template.id} value={template.id}>
                         {template.name}
@@ -252,7 +254,7 @@ const EmailComposer = ({
               <div className="grid gap-2">
                 <label
                   htmlFor="subject"
-                  className="text-sm font-medium text-slate-700"
+                  className="text-sm font-medium text-foreground"
                 >
                   Subject
                 </label>
@@ -267,7 +269,7 @@ const EmailComposer = ({
               <div className="grid gap-2">
                 <label
                   htmlFor="textBody"
-                  className="text-sm font-medium text-slate-700"
+                  className="text-sm font-medium text-foreground"
                 >
                   Plain text body
                 </label>
@@ -286,14 +288,14 @@ const EmailComposer = ({
                 />
               </div>
 
-              {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+              {error ? <p className="text-sm text-destructive">{error}</p> : null}
               {feedback ? (
-                <p className="text-sm text-emerald-600">{feedback}</p>
+                <p className="text-sm text-emerald-600 dark:text-emerald-400">{feedback}</p>
               ) : null}
             </div>
           </div>
 
-          <DialogFooter className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 px-6 py-4">
+          <DialogFooter className="flex shrink-0 items-center justify-between gap-2 border-t px-6 py-4">
             <Button
               variant="outline"
               type="button"
@@ -309,7 +311,7 @@ const EmailComposer = ({
             >
               {isSending ? (
                 <>
-                  <Spinner className="mr-2 text-white" />
+                  <Spinner className="mr-2" />
                   sending...
                 </>
               ) : (

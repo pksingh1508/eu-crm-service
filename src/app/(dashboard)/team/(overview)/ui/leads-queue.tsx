@@ -38,11 +38,12 @@ export const LeadsQueue = ({
 }) => (
   <DashboardPanel {...panel} className={className}>
     <div
-      className="motion-safe:animate-fade-in-up"
+      className="flex flex-1 flex-col motion-safe:animate-fade-in-up"
       style={{ animationDelay: "180ms" }}
     >
       {leads.length === 0 ? (
         <EmptyState
+          className="flex-1"
           icon={CircleCheck}
           title="All caught up"
           description="There are no new leads waiting right now."

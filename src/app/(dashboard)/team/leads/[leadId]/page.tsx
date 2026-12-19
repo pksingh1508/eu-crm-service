@@ -155,9 +155,9 @@ const LeadDetailPage = async ({
       </div>
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
-          <p className="text-sm uppercase tracking-wide text-slate-500">Lead</p>
-          <h1 className="text-3xl font-semibold text-slate-900">{lead.name}</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="text-sm uppercase tracking-wide text-muted-foreground">Lead</p>
+          <h1 className="text-3xl font-semibold">{lead.name}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             {lead.notes ?? "No notes yet. Add context as you progress."}
           </p>
         </div>
@@ -165,7 +165,7 @@ const LeadDetailPage = async ({
           <div className="flex flex-col items-start gap-2 md:items-end">
             <SendEmailButton leadId={lead.id} disabled={!workspaceEmailId} />
             {!workspaceEmailId ? (
-              <p className="text-xs text-rose-600">
+              <p className="text-xs text-destructive">
                 No workspace mailbox assigned. Please contact an administrator.
               </p>
             ) : null}
@@ -177,28 +177,28 @@ const LeadDetailPage = async ({
         <LeadTimeline events={events} />
 
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">
+          <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
+            <h2 className="text-lg font-semibold">
               Lead information
             </h2>
             <dl className="mt-4 space-y-3">
               {leadInfoItems.map((item) => (
                 <div key={item.label} className="flex flex-col">
-                  <dt className="text-xs uppercase tracking-wide text-slate-500">
+                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                     {item.label}
                   </dt>
-                  <dd className="text-sm text-slate-900">{item.value}</dd>
+                  <dd className="text-sm">{item.value}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
           {lead.source ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">
+            <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
+              <h2 className="text-lg font-semibold">
                 Source metadata
               </h2>
-              <pre className="mt-3 overflow-x-auto rounded-md bg-slate-950/90 p-4 text-xs text-slate-100">
+              <pre className="mt-3 overflow-x-auto rounded-lg border bg-muted/50 p-4 text-xs text-foreground/90">
                 {JSON.stringify(lead.source, null, 2)}
               </pre>
             </div>

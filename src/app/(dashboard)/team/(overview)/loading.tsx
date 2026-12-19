@@ -3,6 +3,7 @@ import { StatCardSkeleton } from "@/components/ui/stat-card";
 import { LeadsQueueSkeleton } from "./ui/leads-queue";
 import { RecentEmailsSkeleton } from "./ui/recent-emails";
 import TeamDashboardHeader from "./ui/team-dashboard-header";
+import { WaitingLeadsCardSkeleton } from "./ui/waiting-leads-card";
 
 // Shown right away while the dashboard data loads. It lives in the (overview)
 // route group so it only applies to /team, not the other team pages. The
@@ -14,10 +15,10 @@ const TeamDashboardLoading = () => (
       Loading dashboard…
     </p>
 
-    <div className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-3">
+    <div className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-4">
+      <WaitingLeadsCardSkeleton className="@xl:col-span-2" />
       <StatCardSkeleton />
       <StatCardSkeleton />
-      <StatCardSkeleton className="@xl:col-span-2 @4xl:col-span-1" />
     </div>
 
     <div className="grid gap-4 md:gap-6 @4xl:grid-cols-5">
