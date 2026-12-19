@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { CircleCheck, Inbox, MailX, SearchX } from "lucide-react"
 
+import LeadAvatar from "@/components/leads/lead-avatar"
 import LeadStatusBadge from "@/components/leads/lead-status-badge"
 import ClearFiltersButton from "@/components/list/clear-filters-button"
 import EmptyState from "@/components/ui/empty-state"
-import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -84,14 +84,7 @@ const LeadRow = ({
       style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <InitialsAvatar
-          name={lead.name}
-          className={cn(
-            "size-9",
-            lead.status === "new" &&
-              "border-transparent bg-brand/20 text-brand-ink dark:bg-brand/15"
-          )}
-        />
+        <LeadAvatar name={lead.name} status={lead.status} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{lead.name}</p>
           <p className="truncate text-xs text-muted-foreground">

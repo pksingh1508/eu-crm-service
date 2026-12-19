@@ -10,7 +10,10 @@ const EmailTemplateAdminPage = async () => {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    console.error("[admin-email-template] failed to load templates", error);
+    // Shown by error.tsx, with a "Try again" button
+    throw new Error(`Failed to load email templates: ${error.message}`, {
+      cause: error
+    });
   }
 
   const templates =

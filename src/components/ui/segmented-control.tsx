@@ -87,7 +87,7 @@ const SegmentedControl = <T extends string>({
               if (!isActive) onValueChange(option.value)
             }}
             className={cn(
-              "relative inline-flex h-8 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @3xl:flex-none",
+              "relative inline-flex h-8 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-2 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @sm:px-3 @3xl:flex-none",
               isActive
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",

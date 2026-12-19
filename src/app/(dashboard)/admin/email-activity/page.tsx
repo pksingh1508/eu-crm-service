@@ -4,6 +4,7 @@ import EmailActivityTable from "@/components/email-activity/email-activity-table
 import RangeFilter from "@/components/email-activity/range-filter"
 import ListPagination from "@/components/list/list-pagination"
 import ListResults from "@/components/list/list-results"
+import { listFiltersClassName } from "@/components/list/list-toolbar"
 import ListSearch from "@/components/list/list-search"
 import { UrlStateProvider } from "@/components/list/url-state"
 import {
@@ -41,19 +42,22 @@ const EmailActivityPage = async ({
       <div className="@container space-y-6">
         <EmailActivityHeader />
 
-        <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-center">
-          <ListSearch
-            placeholder="Subject or recipient email"
-            label="Search emails"
-            className="@4xl:max-w-xs"
-          />
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @4xl:ml-auto">
-            <SenderFilter senders={senders} />
-            <RangeFilter />
-          </div>
-        </div>
-
-        <ListResults label="Sent emails">
+        <ListResults
+          label="Sent emails"
+          toolbar={
+            <>
+              <ListSearch
+                placeholder="Subject or recipient"
+                label="Search emails"
+                className="@3xl:max-w-sm"
+              />
+              <div className={listFiltersClassName}>
+                <SenderFilter senders={senders} />
+                <RangeFilter />
+              </div>
+            </>
+          }
+        >
           <EmailActivityTable
             items={items}
             resultKey={buildEmailActivityHref(params)}

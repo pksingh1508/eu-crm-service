@@ -1,24 +1,21 @@
 "use client";
 
-import {
-  useActionState,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Eye, FileText, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import EmptyState from "@/components/ui/empty-state";
+import { fieldClassName } from "@/components/ui/field-styles";
+import FormError from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import SegmentedControl from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { formatUtcDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import {
   CreateEmailTemplateState,
@@ -27,13 +24,16 @@ import {
   deleteEmailTemplateAction,
 } from "@/server/email-templates/actions";
 
+import DiscardDialog from "./discard-dialog";
+
 import "quill/dist/quill.snow.css";
 import "quill-better-table/dist/quill-better-table.css";
 import "./email-editor.css";
 
 type QuillEditorProps = {
   value: string;
-  onChange: (value: string) => void;
+  // isEdit: the person changed it, rather than the page filling it in
+  onChange: (value: string, isEdit: boolean) => void;
 };
 
 type QuillToolbarModule = {
@@ -294,7 +294,9 @@ const getRelativeRect = (
 const QuillEditor = ({ value, onChange }: QuillEditorProps) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const quillRef = useRef<any>(null);
-  const handlerRef = useRef<(() => void) | null>(null);
+  const handlerRef = useRef<
+    ((delta: unknown, previous: unknown, source: string) => void) | null
+  >(null);
   const customColorInputRef = useRef<HTMLInputElement | null>(null);
   const customColorChangeHandlerRef = useRef<((event: Event) => void) | null>(
     null,
@@ -455,7 +457,7 @@ const QuillEditor = ({ value, onChange }: QuillEditorProps) => {
             }
 
             quillInstance.focus();
-            quillInstance.format("color", nextColor);
+            quillInstance.format("color", nextColor, "user");
             enforceEditorContentStyles(quillInstance.root);
             customColorSelectionRef.current = null;
           };
@@ -703,10 +705,14 @@ const QuillEditor = ({ value, onChange }: QuillEditorProps) => {
         enforceEditorContentStyles(quillInstance.root);
       }
 
-      const handleChange = () => {
+      const handleChange = (
+        _delta: unknown,
+        _previous: unknown,
+        source: string,
+      ) => {
         enforceEditorContentStyles(quillInstance.root);
         const html = quillInstance.root.innerHTML;
-        onChange(normalizeHtml(html));
+        onChange(normalizeHtml(html), source === "user");
       };
 
       handlerRef.current = handleChange;
@@ -844,7 +850,6 @@ const createEmailTemplateInitialState: CreateEmailTemplateState = {
 const EmailTemplateManager = ({
   initialTemplates,
 }: EmailTemplateManagerProps) => {
-  const formRef = useRef<HTMLFormElement | null>(null);
   const editorCardRef = useRef<HTMLElement | null>(null);
   const [templates, setTemplates] =
     useState<EmailTemplateSummary[]>(initialTemplates);
@@ -853,13 +858,12 @@ const EmailTemplateManager = ({
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(
     null,
   );
-  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(
-    null,
-  );
+  const [isDirty, setIsDirty] = useState(false);
+  // What to do once the person agrees to lose their unsaved changes
+  const [afterDiscard, setAfterDiscard] = useState<(() => void) | null>(null);
   const [body, setBody] = useState("");
   const wasEditingOnSubmit = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
-  const [isDeletePending, startDeleteTransition] = useTransition();
 
   const [state, formAction, isPending] = useActionState<
     CreateEmailTemplateState,
@@ -869,6 +873,23 @@ const EmailTemplateManager = ({
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  const clearForm = () => {
+    setBody("");
+    setTemplateName("");
+    setSubject("");
+    setEditingTemplateId(null);
+    setIsDirty(false);
+  };
+
+  // Asks first if there's anything to lose
+  const confirmDiscard = (action: () => void) => {
+    if (isDirty) {
+      setAfterDiscard(() => action);
+    } else {
+      action();
+    }
+  };
 
   useEffect(() => {
     if (state.success) {
@@ -882,14 +903,10 @@ const EmailTemplateManager = ({
       }
 
       const wasEditing = wasEditingOnSubmit.current;
-      setBody("");
-      setTemplateName("");
-      setSubject("");
-      setEditingTemplateId(null);
-      formRef.current?.reset();
+      clearForm();
       wasEditingOnSubmit.current = false;
       toast.success(
-        wasEditing ? "Email template updated" : "Email template saved",
+        wasEditing ? "Template updated" : "Template saved",
       );
     } else if (state.error) {
       toast.error(state.error);
@@ -927,68 +944,28 @@ const EmailTemplateManager = ({
     setSubject(template.subject);
     setBody(template.bodyHtml);
     setEditingTemplateId(template.id);
+    setIsDirty(false);
     wasEditingOnSubmit.current = false;
     if (isPreviewOpen) {
       setIsPreviewOpen(false);
     }
   };
 
-  const handleCancelEdit = () => {
-    setEditingTemplateId(null);
-    setTemplateName("");
-    setSubject("");
-    setBody("");
-    formRef.current?.reset();
-    wasEditingOnSubmit.current = false;
-  };
-
-  const handleDeleteTemplate = (templateId: string) => {
-    if (isDeletePending && deletingTemplateId === templateId) {
-      return;
-    }
-
-    if (typeof window !== "undefined") {
-      const confirmed = window.confirm(
-        "Delete this template permanently? This action cannot be undone.",
-      );
-      if (!confirmed) {
-        return;
-      }
-    }
-
-    setDeletingTemplateId(templateId);
-    startDeleteTransition(() => {
-      deleteEmailTemplateAction(templateId)
-        .then((result) => {
-          if (!result.success) {
-            toast.error(
-              result.error ??
-                "Unable to delete email template. Try again later.",
-            );
-            return;
-          }
-
-          setTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
-
-          if (editingTemplateId === templateId) {
-            setEditingTemplateId(null);
-            setTemplateName("");
-            setSubject("");
-            setBody("");
-            formRef.current?.reset();
-            wasEditingOnSubmit.current = false;
-          }
-
-          toast.success("Email template deleted");
-        })
-        .catch((error) => {
-          console.error("[email-template] delete error", error);
-          toast.error("Unable to delete email template. Try again later.");
-        })
-        .finally(() => {
-          setDeletingTemplateId(null);
-        });
+  const openTemplate = (template: EmailTemplateSummary) =>
+    confirmDiscard(() => {
+      handleEditTemplate(template);
+      revealEditor();
     });
+
+  const handleDeleteTemplate = async (templateId: string) => {
+    const result = await deleteEmailTemplateAction(templateId);
+
+    if (result.success) {
+      setTemplates((prev) => prev.filter((tpl) => tpl.id !== templateId));
+      if (editingTemplateId === templateId) clearForm();
+    }
+
+    return result;
   };
 
   const renderTextPreview = (html: string) =>
@@ -1019,16 +996,6 @@ const EmailTemplateManager = ({
       .replace(/[ \t]{2,}/g, " ")
       .trim();
 
-  const formatTimestamp = (value: string) =>
-    new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "UTC",
-    }).format(new Date(value));
-
   // On narrow screens the form sits above the list; bring it into view when a
   // template is opened for editing further down the page
   const revealEditor = () => {
@@ -1054,7 +1021,7 @@ const EmailTemplateManager = ({
             <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
               {editingTemplateId ? "Edit template" : "New template"}
               {editingTemplateId ? (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-medium text-brand-foreground">
                   Editing
                 </span>
               ) : null}
@@ -1068,7 +1035,6 @@ const EmailTemplateManager = ({
         </header>
 
         <form
-          ref={formRef}
           action={formAction}
           onSubmit={handleFormSubmit}
           className="grid gap-5 px-5 pt-5"
@@ -1088,8 +1054,11 @@ const EmailTemplateManager = ({
                 placeholder="Welcome follow-up"
                 required
                 value={templateName}
-                onChange={(event) => setTemplateName(event.target.value)}
-                className="h-10 bg-background"
+                onChange={(event) => {
+                  setTemplateName(event.target.value);
+                  setIsDirty(true);
+                }}
+                className={cn(fieldClassName, "bg-background")}
               />
             </div>
 
@@ -1102,8 +1071,11 @@ const EmailTemplateManager = ({
                 placeholder="Welcome to EU Prime Serwis"
                 required
                 value={subject}
-                onChange={(event) => setSubject(event.target.value)}
-                className="h-10 bg-background"
+                onChange={(event) => {
+                  setSubject(event.target.value);
+                  setIsDirty(true);
+                }}
+                className={cn(fieldClassName, "bg-background")}
               />
             </div>
           </div>
@@ -1114,25 +1086,23 @@ const EmailTemplateManager = ({
             <div className="email-editor relative">
               <EditorSkeleton className="email-editor-skeleton" />
               {isMounted ? (
-                <QuillEditor value={body} onChange={setBody} />
+                <QuillEditor
+                  value={body}
+                  onChange={(html, isEdit) => {
+                    setBody(html);
+                    if (isEdit) setIsDirty(true);
+                  }}
+                />
               ) : null}
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Format your email using the editor. Inline styles are stored for
-              HTML emails, a plain-text version is generated automatically, and
-              links open in a new tab. Use the table button for a 2-column row
-              and `Row+` to add more rows.
+              Links open in a new tab. The table button adds a two-column
+              table, and the button next to it adds a row. A plain-text version
+              is made for you.
             </p>
           </div>
 
-          {state.error ? (
-            <p
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive motion-safe:animate-fade-in"
-            >
-              {state.error}
-            </p>
-          ) : null}
+          <FormError message={state.error} />
 
           <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-t bg-muted/30 px-5 py-3">
             <Button
@@ -1150,13 +1120,13 @@ const EmailTemplateManager = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={handleCancelEdit}
+                  onClick={() => confirmDiscard(clearForm)}
                   disabled={isPending}
                 >
                   Cancel edit
                 </Button>
               ) : null}
-              <Button type="submit" disabled={isPending} className="min-w-36">
+              <Button type="submit" disabled={isPending} className="min-w-36 bg-brand text-brand-foreground hover:bg-brand/85">
                 {isPending ? (
                   <>
                     <Spinner />
@@ -1202,16 +1172,13 @@ const EmailTemplateManager = ({
           <ul className="divide-y @5xl:max-h-[calc(100vh-14rem)] @5xl:overflow-y-auto">
             {latestTemplates.map((template, index) => {
               const isEditing = editingTemplateId === template.id;
-              const isDeleting =
-                isDeletePending && deletingTemplateId === template.id;
 
               return (
                 <li
                   key={template.id}
                   className={cn(
-                    "relative flex items-start gap-3 px-5 py-4 transition-[background-color,opacity] duration-200 hover:bg-muted/40 motion-safe:animate-fade-in-up",
-                    isEditing && "bg-muted/50 hover:bg-muted/50",
-                    isDeleting && "opacity-50"
+                    "relative flex items-start gap-3 px-5 py-4 transition-colors duration-200 hover:bg-muted/40 motion-safe:animate-fade-in-up",
+                    isEditing && "bg-muted/50 hover:bg-muted/50"
                   )}
                   // The first templates fade in one after another
                   style={{ animationDelay: `${120 + Math.min(index, 10) * 40}ms` }}
@@ -1219,7 +1186,7 @@ const EmailTemplateManager = ({
                   {isEditing ? (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-primary"
+                      className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-brand"
                     />
                   ) : null}
                   <span
@@ -1227,8 +1194,8 @@ const EmailTemplateManager = ({
                     className={cn(
                       "flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors duration-200",
                       isEditing
-                        ? "border-transparent bg-primary text-primary-foreground"
-                        : "bg-background text-muted-foreground"
+                        ? "border-transparent bg-brand text-brand-foreground"
+                        : "border-transparent bg-brand/20 text-brand-ink dark:bg-brand/10"
                     )}
                   >
                     <FileText className="size-4" />
@@ -1241,7 +1208,7 @@ const EmailTemplateManager = ({
                       {template.subject}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground/80">
-                      Updated {formatTimestamp(template.updatedAt)} UTC
+                      Updated {formatUtcDateTime(template.updatedAt)}
                     </p>
                   </div>
                   <div className="-mr-2 flex shrink-0 items-center gap-0.5">
@@ -1250,28 +1217,40 @@ const EmailTemplateManager = ({
                       variant="ghost"
                       size="icon"
                       className="size-8 text-muted-foreground hover:text-foreground"
-                      onClick={() => {
-                        handleEditTemplate(template);
-                        revealEditor();
-                      }}
-                      disabled={isPending || isDeleting}
-                      aria-label="Edit template"
+                      onClick={() => openTemplate(template)}
+                      disabled={isPending}
+                      aria-label={`Edit ${template.templateName}`}
                       title="Edit"
                     >
                       <Pencil />
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive"
-                      onClick={() => handleDeleteTemplate(template.id)}
-                      disabled={isPending || isDeleting}
-                      aria-label="Delete template"
-                      title="Delete"
+                    <ConfirmDialog
+                      title="Delete this template?"
+                      description={
+                        <>
+                          Your team can no longer use{" "}
+                          <span className="break-words font-medium text-foreground">
+                            {template.templateName}
+                          </span>
+                          . It can&apos;t be undone.
+                        </>
+                      }
+                      confirmLabel="Delete template"
+                      successMessage="Template deleted"
+                      onConfirm={() => handleDeleteTemplate(template.id)}
                     >
-                      {isDeleting ? <Spinner /> : <Trash2 />}
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive"
+                        disabled={isPending}
+                        aria-label={`Delete ${template.templateName}`}
+                        title="Delete"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </ConfirmDialog>
                   </div>
                 </li>
               );
@@ -1279,6 +1258,15 @@ const EmailTemplateManager = ({
           </ul>
         )}
       </section>
+
+      <DiscardDialog
+        open={afterDiscard !== null}
+        onKeep={() => setAfterDiscard(null)}
+        onDiscard={() => {
+          afterDiscard?.();
+          setAfterDiscard(null);
+        }}
+      />
 
       <DialogPrimitive.Root
         open={isPreviewOpen}

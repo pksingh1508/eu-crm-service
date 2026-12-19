@@ -1,10 +1,10 @@
 import { Inbox, SearchX } from "lucide-react"
 import { Fragment } from "react"
 
+import LeadAvatar from "@/components/leads/lead-avatar"
 import LeadStatusBadge from "@/components/leads/lead-status-badge"
 import ClearFiltersButton from "@/components/list/clear-filters-button"
 import EmptyState from "@/components/ui/empty-state"
-import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getLeadStatusLabel, type LeadStatusFilter } from "@/lib/leads"
@@ -83,7 +83,7 @@ const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
   >
     <td className={leadCellClassName}>
       <div className="flex items-center gap-3">
-        <InitialsAvatar name={lead.name} />
+        <LeadAvatar name={lead.name} status={lead.status} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{lead.name}</p>
           <p className="truncate text-xs text-muted-foreground">
@@ -198,7 +198,7 @@ export const LeadsTableSkeleton = () => (
         <tr key={index} className="border-b last:border-b-0">
           <td className={leadCellClassName}>
             <div className="flex items-center gap-3">
-              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <Skeleton className="size-9 shrink-0 rounded-full" />
               <div className="min-w-0 flex-1">
                 <div className="flex h-5 items-center">
                   <Skeleton className="h-3.5 w-36 max-w-full" />

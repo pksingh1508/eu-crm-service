@@ -1,5 +1,5 @@
 /*
-  Quill's "snow" theme restyled to match the app: black and white, the app
+  Quill's "snow" theme restyled to match the app: the theme's colors, the app
   font for the controls, rounded corners and soft transitions. The text area
   keeps an email-like font, since that's roughly how recipients will see it.
   Everything is scoped to .email-editor / .email-preview.
@@ -11,7 +11,7 @@
 }
 
 .email-editor:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--brand) 15%, transparent);
 }
 
 /* Until Quill has rendered its toolbar, the skeleton stands in for it */

@@ -4,7 +4,7 @@ import PageHeader from "@/components/layout/page-header"
 const LeadsHeader = () => (
   <PageHeader
     title="Leads"
-    description="View and manage every lead captured across your workspace."
+    description="Every lead that came in, with the new ones first."
   />
 )
 

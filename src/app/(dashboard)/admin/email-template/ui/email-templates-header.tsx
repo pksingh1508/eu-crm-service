@@ -1,10 +1,10 @@
 import PageHeader from "@/components/layout/page-header"
 
-// Shared by the page and its loading state
+// Shared by the page, its loading state and its error state
 const EmailTemplatesHeader = () => (
   <PageHeader
-    title="Email templates"
-    description="Create and manage reusable outbound email templates for your team."
+    title="Email Templates"
+    description="Ready-made emails your team can send to leads."
   />
 )
 
