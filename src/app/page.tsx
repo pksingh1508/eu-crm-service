@@ -25,8 +25,8 @@ const Home = () => {
   }, [isInitialized, role, router])
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50">
-      <div className="text-center text-sm text-slate-500">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas">
+      <div className="text-center text-sm text-muted-foreground">
         Preparing your workspace…
       </div>
     </main>

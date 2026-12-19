@@ -1,4 +1,5 @@
 import { EmailActivityTableSkeleton } from "@/components/email-activity/email-activity-table"
+import { ListToolbarSkeleton } from "@/components/list/list-toolbar"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import TeamEmailHeader from "./ui/team-email-header"
@@ -12,12 +13,8 @@ const EmailCenterLoading = () => (
       Loading your emails…
     </p>
 
-    <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
-      <Skeleton className="h-9 w-full @3xl:max-w-sm" />
-      <Skeleton className="h-[42px] w-full rounded-lg @3xl:w-80" />
-    </div>
-
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <ListToolbarSkeleton />
       <EmailActivityTableSkeleton scope="own" />
       <div className="flex items-center justify-between gap-4 border-t px-5 py-3">
         <Skeleton className="h-4 w-40" />

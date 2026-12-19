@@ -1,193 +1,169 @@
-import { redirect } from "next/navigation";
-import { Inbox, Mail, Send } from "lucide-react";
+import { redirect } from "next/navigation"
+import { Clock, Inbox, Mail, MailWarning, Send } from "lucide-react"
 
-import StatCard from "@/components/ui/stat-card";
-import { formatTimeAgo } from "@/lib/dates";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { cn, formatNumber } from "@/lib/utils";
-
+import { ActivityChart } from "@/components/dashboard/activity-chart"
+import { BusiestHours } from "@/components/dashboard/busiest-hours"
+import { compareCounts, compareWaits } from "@/components/dashboard/changes"
+import DashboardContent from "@/components/dashboard/dashboard-content"
+import DashboardHeader from "@/components/dashboard/dashboard-header"
+import { LeadsPanel } from "@/components/dashboard/leads-panel"
+import { ChangeLabel, MetricCards } from "@/components/dashboard/metric-card"
 import {
-  LEADS_QUEUE_LIMIT,
-  LeadsQueue,
-  type QueuedLead
-} from "./ui/leads-queue";
+  getLateLeadsItem,
+  NeedsAttention,
+  type AttentionItem
+} from "@/components/dashboard/needs-attention"
+import { UrlStateProvider } from "@/components/list/url-state"
 import {
-  RECENT_EMAILS_LIMIT,
-  RecentEmails,
-  type RecentEmail
-} from "./ui/recent-emails";
-import TeamDashboardHeader from "./ui/team-dashboard-header";
+  DASHBOARD_DEFAULTS,
+  parseDashboardSearchParams,
+  TEAM_DASHBOARD_PATH
+} from "@/lib/dashboard"
+import { formatTimeAgo } from "@/lib/dates"
+import { formatDuration } from "@/lib/durations"
+import { buildTeamLeadsHref } from "@/lib/leads"
+import type { RawSearchParams } from "@/lib/list-params"
+import { getSupabaseServerClient } from "@/lib/supabase/server"
+import { formatNumber } from "@/lib/utils"
+import {
+  getTeamDashboard,
+  type TeamDashboard
+} from "@/server/team-dashboard/queries"
+import { mailboxProblemMessages } from "@/server/workspace-emails/queries"
 
-const DAY_MS = 86_400_000;
+import { leadsQueuePanel } from "./ui/leads-queue-panel"
+import { RecentEmails } from "./ui/recent-emails"
 
-const getDashboard = async (userId: string) => {
-  const supabaseAdmin = getSupabaseAdminClient();
-  const now = Date.now();
-  const dayAgo = new Date(now - DAY_MS).toISOString();
-  const weekAgo = new Date(now - 7 * DAY_MS).toISOString();
+const getAttentionItems = ({
+  mailboxProblem,
+  lateLeads
+}: TeamDashboard): AttentionItem[] => [
+  // First, as nothing else can be done without a mailbox
+  ...(mailboxProblem
+    ? [{ icon: MailWarning, text: mailboxProblemMessages[mailboxProblem] }]
+    : []),
+  getLateLeadsItem(
+    lateLeads,
+    buildTeamLeadsHref({ status: "new", sort: "waiting" })
+  )
+]
 
-  const countSentEmails = () =>
-    supabaseAdmin
-      .from("lead_events")
-      .select("id", { head: true, count: "exact" })
-      .eq("event_type", "email_sent")
-      .eq("actor_id", userId);
+const getMetrics = (dashboard: TeamDashboard) => {
+  const { days, responseMs } = dashboard
+  const lastSentAt = dashboard.recentEmails[0]?.created_at
 
-  const countNewLeads = () =>
-    supabaseAdmin
-      .from("leads")
-      .select("id", { head: true, count: "exact" })
-      .eq("status", "new");
-
-  const results = await Promise.all([
-    countSentEmails().gte("created_at", weekAgo),
-    countSentEmails().gte("created_at", dayAgo),
-    countSentEmails(),
-    supabaseAdmin
-      .from("lead_events")
-      // Only the subject from the payload, which also holds the email's HTML
-      .select("id, created_at, subject:payload->>subject, lead:lead_id(id,name,email)")
-      .eq("event_type", "email_sent")
-      .eq("actor_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(RECENT_EMAILS_LIMIT),
-    countNewLeads(),
-    // Leads that came in, or filled in the form again, in the last day
-    countNewLeads().gte("updated_at", dayAgo),
-    supabaseAdmin
-      .from("leads")
-      .select("id, name, email, phone, updated_at")
-      .eq("status", "new")
-      .order("updated_at", { ascending: false })
-      .limit(LEADS_QUEUE_LIMIT)
-  ]);
-
-  results.forEach(({ error }) => {
-    if (error) {
-      console.error("[team-dashboard] failed to load data", error);
+  return [
+    {
+      icon: Inbox,
+      label: "Waiting leads",
+      value: formatNumber(dashboard.waiting),
+      hint: "Not emailed yet, right now"
+    },
+    {
+      icon: Send,
+      label: "Emails you sent",
+      value: formatNumber(dashboard.emails),
+      change: compareCounts(dashboard.emails, dashboard.previousEmails),
+      hint: `${formatNumber(dashboard.previousEmails)} in the ${days} days before`
+    },
+    {
+      icon: Clock,
+      label: "Time to first email",
+      value: responseMs === null ? "—" : formatDuration(responseMs),
+      change: compareWaits(responseMs, dashboard.previousResponseMs),
+      hint: "Typical wait of leads you emailed"
+    },
+    {
+      icon: Mail,
+      label: "All-time emails",
+      value: formatNumber(dashboard.allTimeEmails),
+      hint: lastSentAt
+        ? `Last one ${formatTimeAgo(lastSentAt)}`
+        : "No emails sent yet"
     }
-  });
+  ]
+}
 
-  const [
-    sentThisWeek,
-    sentToday,
-    sentAllTime,
-    recentEmails,
-    waitingLeads,
-    newToday,
-    queue
-  ] = results;
-
-  return {
-    sentThisWeek: sentThisWeek.count ?? 0,
-    sentToday: sentToday.count ?? 0,
-    sentAllTime: sentAllTime.count ?? 0,
-    recentEmails: (recentEmails.data ?? []) as unknown as RecentEmail[],
-    waitingLeads: waitingLeads.count ?? 0,
-    newToday: newToday.count ?? 0,
-    queue: (queue.data ?? []) as unknown as QueuedLead[]
-  };
-};
-
-const TeamDashboardPage = async () => {
-  const supabase = await getSupabaseServerClient();
+const TeamDashboardPage = async ({
+  searchParams
+}: {
+  searchParams: Promise<RawSearchParams>
+}) => {
+  const params = parseDashboardSearchParams(await searchParams)
+  const supabase = await getSupabaseServerClient()
   const {
     data: { user },
     error: userError
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser()
 
   if (userError) {
-    console.error("[team-dashboard] failed to verify auth user", userError);
+    console.error("[team-dashboard] failed to verify auth user", userError)
   }
 
   if (!user) {
-    redirect("/login");
+    redirect("/login")
   }
 
-  const dashboard = await getDashboard(user.id);
-  const lastSentAt = dashboard.recentEmails[0]?.created_at;
-
-  const statCards = [
-    {
-      title: "Emails this week",
-      value: formatNumber(dashboard.sentThisWeek),
-      subtitle: "Sent in the last 7 days",
-      icon: <Send />,
-      trend:
-        dashboard.sentToday > 0
-          ? {
-              direction: "up" as const,
-              value: `${formatNumber(dashboard.sentToday)} in the last 24 hours`
-            }
-          : {
-              direction: "neutral" as const,
-              value: "None in the last 24 hours"
-            }
-    },
-    {
-      title: "All-time emails",
-      value: formatNumber(dashboard.sentAllTime),
-      subtitle: "Every email you've sent",
-      icon: <Mail />,
-      trend: {
-        direction: "neutral" as const,
-        value: lastSentAt
-          ? `Last one ${formatTimeAgo(lastSentAt)}`
-          : "No emails sent yet"
-      }
-    },
-    {
-      title: "New leads",
-      value: formatNumber(dashboard.waitingLeads),
-      subtitle: "Waiting for a first email",
-      icon: <Inbox />,
-      trend:
-        dashboard.newToday > 0
-          ? {
-              direction: "up" as const,
-              value: `${formatNumber(dashboard.newToday)} in the last 24 hours`
-            }
-          : {
-              direction: "neutral" as const,
-              value: "None in the last 24 hours"
-            }
-    }
-  ];
+  const dashboard = await getTeamDashboard(params.range, user.id)
+  const emailsChange = compareCounts(dashboard.emails, dashboard.previousEmails)
 
   return (
-    // Column counts follow the width of the content area (a container query),
-    // so they account for the sidebar
-    <div className="@container space-y-6 md:space-y-8">
-      <TeamDashboardHeader />
+    <UrlStateProvider
+      pathname={TEAM_DASHBOARD_PATH}
+      params={params}
+      defaults={DASHBOARD_DEFAULTS}
+    >
+      {/* Column counts follow the width of the content area (a container
+          query), so they account for the sidebar */}
+      <div className="@container space-y-6 md:space-y-8">
+        <DashboardHeader firstName={dashboard.firstName} />
 
-      <section
-        aria-label="Key metrics"
-        className="grid gap-4 md:gap-6 @xl:grid-cols-2 @4xl:grid-cols-3"
-      >
-        {statCards.map((card, index) => (
-          <StatCard
-            key={card.title}
-            {...card}
-            className={cn(
-              "motion-safe:animate-fade-in-up",
-              // On two columns, the last card takes the full row
-              index === statCards.length - 1 && "@xl:col-span-2 @4xl:col-span-1"
-            )}
-            style={{ animationDelay: `${index * 70}ms` }}
+        <DashboardContent>
+          <NeedsAttention
+            items={getAttentionItems(dashboard)}
+            isIncomplete={dashboard.isIncomplete}
           />
-        ))}
-      </section>
 
-      <div className="grid gap-4 md:gap-6 @4xl:grid-cols-5">
-        <LeadsQueue leads={dashboard.queue} className="@4xl:col-span-2" />
-        <RecentEmails
-          emails={dashboard.recentEmails}
-          className="@4xl:col-span-3"
-        />
+          <MetricCards metrics={getMetrics(dashboard)} />
+
+          <div className="grid gap-4 md:gap-6 @4xl:grid-cols-5">
+            <ActivityChart
+              // A new key per period, so the bars grow again
+              key={params.range}
+              title="Emails you sent"
+              mainLabel="Your emails"
+              otherLabel="New leads"
+              buckets={dashboard.buckets}
+              total={dashboard.emails}
+              days={dashboard.days}
+              className="@4xl:col-span-3"
+            >
+              {emailsChange ? (
+                <p className="text-xs text-white/75">
+                  <ChangeLabel change={emailsChange} className="mr-1 text-sm" />
+                  vs the {dashboard.days} days before
+                </p>
+              ) : null}
+            </ActivityChart>
+            <LeadsPanel
+              {...leadsQueuePanel}
+              leads={dashboard.queue}
+              className="@4xl:col-span-2"
+            />
+            <RecentEmails
+              emails={dashboard.recentEmails}
+              className="@4xl:col-span-3"
+            />
+            <BusiestHours
+              hours={dashboard.hours}
+              days={dashboard.days}
+              className="@4xl:col-span-2"
+            />
+          </div>
+        </DashboardContent>
       </div>
-    </div>
-  );
-};
+    </UrlStateProvider>
+  )
+}
 
-export default TeamDashboardPage;
+export default TeamDashboardPage

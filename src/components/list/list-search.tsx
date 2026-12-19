@@ -26,6 +26,7 @@ const ListSearch = ({
     query: string
     page: number
   }>()
+  const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState(params.query)
   // The last query this box put in the URL. A different one means the URL
   // changed some other way (back button, "Clear filters"), so the box follows.
@@ -59,6 +60,29 @@ const ListSearch = ({
     return () => clearTimeout(timeout)
   }, [value, submit])
 
+  // "/" jumps to the search box, unless something else is being typed in
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      if (
+        event.key !== "/" ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        target.isContentEditable ||
+        target.closest("input, textarea, select, [role=dialog]")
+      ) {
+        return
+      }
+
+      event.preventDefault()
+      inputRef.current?.focus()
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
+
   const clear = () => {
     setValue("")
     submit("")
@@ -68,15 +92,16 @@ const ListSearch = ({
   const Icon = isSearching ? LoaderCircle : Search
 
   return (
-    <div className={cn("relative w-full", className)}>
+    <div className={cn("group relative w-full", className)}>
       <Icon
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground",
+          "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-200 group-focus-within:text-brand-ink",
           isSearching && "animate-spin"
         )}
       />
       <Input
+        ref={inputRef}
         type="search"
         value={value}
         onChange={(event) => setValue(event.target.value)}
@@ -88,7 +113,7 @@ const ListSearch = ({
         aria-label={label}
         enterKeyHint="search"
         maxLength={MAX_QUERY_LENGTH}
-        className="h-9 bg-background pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
+        className="h-10 rounded-lg bg-background pl-9 pr-9 transition-[border-color,box-shadow] duration-200 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value ? (
         <button
@@ -99,7 +124,14 @@ const ListSearch = ({
         >
           <X className="size-3.5" />
         </button>
-      ) : null}
+      ) : (
+        <kbd
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2.5 top-1/2 hidden size-5 -translate-y-1/2 place-items-center rounded border bg-muted/60 font-sans text-[11px] text-muted-foreground transition-opacity duration-200 group-focus-within:opacity-0 pointer-fine:grid"
+        >
+          /
+        </kbd>
+      )}
     </div>
   )
 }

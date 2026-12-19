@@ -1,30 +1,31 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { Suspense } from "react"
+
+import AuthHeader from "@/components/auth/auth-header"
+import { LOGIN_SESSION_COOKIE, readLoginSession } from "@/lib/login-session"
 
 import OtpForm from "./ui/otp-form"
 
 export default async function OtpPage() {
   const cookieStore = await cookies()
-  const hasPendingSession = Boolean(cookieStore.get("pending_session"))
+  const hasPendingSession = cookieStore.has("pending_session")
 
   if (!hasPendingSession) {
-    redirect("/login")
+    // Verifying the passcode removes the pending session and re-renders this
+    // page, so someone without one may have just signed in successfully
+    const loginSession = readLoginSession(
+      cookieStore.get(LOGIN_SESSION_COOKIE)?.value
+    )
+    redirect(loginSession ? "/" : "/login")
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="space-y-2 text-center">
-          <h1 className="text-2xl font-semibold">Check your email</h1>
-          <p className="text-sm text-slate-600">
-            Enter the one-time passcode we just emailed to finish signing in.
-          </p>
-        </div>
-        <Suspense fallback={null}>
-          <OtpForm />
-        </Suspense>
-      </div>
-    </div>
+    <>
+      <AuthHeader title="Enter the passcode">
+        We emailed a 6-digit passcode to the office. Enter it here within 5
+        minutes.
+      </AuthHeader>
+      <OtpForm />
+    </>
   )
 }

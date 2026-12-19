@@ -1,5 +1,4 @@
 import EmailTemplateManager from "./ui/email-template-manager";
-import EmailTemplatesHeader from "./ui/email-templates-header";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const EmailTemplateAdminPage = async () => {
@@ -10,7 +9,10 @@ const EmailTemplateAdminPage = async () => {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    console.error("[admin-email-template] failed to load templates", error);
+    // Shown by error.tsx, with a "Try again" button
+    throw new Error(`Failed to load email templates: ${error.message}`, {
+      cause: error
+    });
   }
 
   const templates =
@@ -24,8 +26,7 @@ const EmailTemplateAdminPage = async () => {
     })) ?? [];
 
   return (
-    <div className="@container space-y-6">
-      <EmailTemplatesHeader />
+    <div className="@container">
       <EmailTemplateManager initialTemplates={templates} />
     </div>
   );

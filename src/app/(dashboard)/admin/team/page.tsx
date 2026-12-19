@@ -1,68 +1,65 @@
-import AddNewTeamMember from "./ui/add-new-team-member"
-import TeamMembersTable from "./ui/team-members-table"
-import { getSupabaseAdminClient } from "@/lib/supabase/admin"
+import Link from "next/link"
+import { Mail } from "lucide-react"
 
-type TeamMemberRecord = {
-  id: string
-  email: string | null
-  full_name: string | null
-  role: string | null
-  workspace_email_id: string | null
-  profiles_created_at?: string
-  workspace_emails: {
-    id: string
-    email: string
-    display_name: string | null
-  } | null
+import { getSupabaseServerClient } from "@/lib/supabase/server"
+import { getTeam } from "@/server/team/queries"
+
+import AddMemberDialog from "./ui/add-member-dialog"
+import TeamHeader from "./ui/team-header"
+import { TeamList } from "./ui/team-list"
+
+const getCurrentUserId = async () => {
+  const supabase = await getSupabaseServerClient()
+  const { data } = await supabase.auth.getUser()
+  return data.user?.id ?? null
 }
 
-type WorkspaceEmailOption = {
-  id: string
-  email: string
-  display_name: string | null
-  is_active: boolean | null
-}
+const TeamPage = async () => {
+  // Errors are shown by error.tsx, with a "Try again" button
+  const [{ members, mailboxes }, currentUserId] = await Promise.all([
+    getTeam(),
+    getCurrentUserId()
+  ])
 
-const TeamManagementPage = async () => {
-  const supabaseAdmin = getSupabaseAdminClient()
-
-  const [{ data: membersData }, { data: workspaceEmailsData }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select(
-          "id,email,full_name,role,workspace_email_id,created_at,workspace_emails:workspace_email_id(id,email,display_name)"
-        )
-        .order("created_at", { ascending: true }),
-      supabaseAdmin
-        .from("workspace_emails")
-        .select("id,email,display_name,is_active")
-        .order("email", { ascending: true })
-    ])
-
-  const members = (membersData ?? []) as unknown as TeamMemberRecord[]
-  const workspaceEmails = (workspaceEmailsData ?? []) as unknown as WorkspaceEmailOption[]
+  const withoutMailbox = members.filter(
+    (member) => !member.isAdmin && !member.mailboxId
+  ).length
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-semibold text-slate-900">
-          Team management
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Invite team members, assign workspace mailboxes, and manage account
-          access.
+    <div className="@container space-y-6">
+      <TeamHeader>
+        <AddMemberDialog />
+      </TeamHeader>
+
+      {withoutMailbox > 0 ? (
+        <p className="flex items-start gap-3 rounded-xl border border-brand/50 bg-brand/10 px-4 py-3 text-sm">
+          <Mail
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-brand-ink"
+          />
+          <span>
+            {withoutMailbox === 1
+              ? "1 team member has no mailbox, so they can't email leads yet."
+              : `${withoutMailbox} team members have no mailbox, so they can't email leads yet.`}{" "}
+            {mailboxes.length === 0 ? (
+              <Link
+                href="/admin/workspace-emails"
+                className="font-medium underline underline-offset-4"
+              >
+                Connect a mailbox first
+              </Link>
+            ) : null}
+          </span>
         </p>
-      </div>
+      ) : null}
 
-      <AddNewTeamMember />
-
-      <TeamMembersTable
+      <TeamList
         members={members}
-        workspaceEmails={workspaceEmails}
+        mailboxes={mailboxes}
+        currentUserId={currentUserId}
       />
     </div>
   )
 }
 
-export default TeamManagementPage
+export default TeamPage

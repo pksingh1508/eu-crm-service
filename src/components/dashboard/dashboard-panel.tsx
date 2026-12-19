@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils"
 type DashboardPanelProps = {
   title: string
   description: string
-  href: string
+  // For the "View all" button
+  href?: string
   children: React.ReactNode
   className?: string
 }
@@ -32,17 +33,19 @@ export const DashboardPanel = ({
         </h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        className="group -mr-2 shrink-0 text-muted-foreground hover:text-foreground"
-      >
-        <Link href={href}>
-          View all
-          <ArrowRight className="transition-transform duration-200 group-hover:translate-x-0.5" />
-        </Link>
-      </Button>
+      {href ? (
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="group -mr-2 shrink-0 text-muted-foreground hover:text-foreground"
+        >
+          <Link href={href}>
+            View all
+            <ArrowRight className="transition-transform duration-200 group-hover:translate-x-0.5" />
+          </Link>
+        </Button>
+      ) : null}
     </header>
     {children}
   </section>

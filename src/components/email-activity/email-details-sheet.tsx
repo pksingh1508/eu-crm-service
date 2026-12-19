@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link"
 import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import InitialsAvatar from "@/components/ui/initials-avatar"
 import {
   Sheet,
   SheetClose,
@@ -123,10 +124,25 @@ const EmailDetailsSheet = ({
             key={item.id}
             className="flex-1 space-y-6 overflow-y-auto px-6 py-5 motion-safe:animate-fade-in"
           >
-            <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-              <DetailRow label="To">
-                <PersonValue person={item.lead} fallback="Unknown lead" />
-              </DetailRow>
+            <div className="flex items-center gap-3.5">
+              <InitialsAvatar
+                name={item.lead.name}
+                className="size-11 border-transparent bg-brand text-sm text-brand-foreground"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-words">
+                  <span className="font-normal text-muted-foreground">To </span>
+                  {item.lead.name}
+                </p>
+                {item.lead.email && item.lead.email !== item.lead.name ? (
+                  <p className="text-sm break-words text-muted-foreground">
+                    {item.lead.email}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-t pt-5 text-sm">
               {item.cc.length > 0 ? (
                 <DetailRow label="Cc">{item.cc.join(", ")}</DetailRow>
               ) : null}
@@ -143,7 +159,7 @@ const EmailDetailsSheet = ({
               ) : null}
             </dl>
 
-            <div className="rounded-lg border bg-muted/30 px-4 py-3.5">
+            <div className="rounded-xl border bg-card px-5 py-4 shadow-xs">
               {item.body ? (
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                   {item.body}
@@ -157,8 +173,11 @@ const EmailDetailsSheet = ({
           </div>
 
           {leadHref ? (
-            <div className="flex justify-end border-t px-6 py-3">
-              <Button asChild variant="outline" size="sm">
+            <div className="flex justify-end border-t px-6 py-4">
+              <Button
+                asChild
+                className="bg-brand text-brand-foreground hover:bg-brand/85"
+              >
                 <Link href={leadHref}>
                   Open lead
                   <OpenLeadIcon />

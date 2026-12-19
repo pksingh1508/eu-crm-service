@@ -4,6 +4,7 @@ import EmailActivityTable from "@/components/email-activity/email-activity-table
 import RangeFilter from "@/components/email-activity/range-filter"
 import ListPagination from "@/components/list/list-pagination"
 import ListResults from "@/components/list/list-results"
+import { listFiltersClassName } from "@/components/list/list-toolbar"
 import ListSearch from "@/components/list/list-search"
 import { UrlStateProvider } from "@/components/list/url-state"
 import {
@@ -12,9 +13,13 @@ import {
   EMAIL_ACTIVITY_PATH,
   parseEmailActivitySearchParams
 } from "@/lib/email-activity"
-import { getEmailActivityPage } from "@/server/email-activity/queries"
+import {
+  getEmailActivityPage,
+  getEmailActivitySummary
+} from "@/server/email-activity/queries"
 
 import EmailActivityHeader from "./ui/email-activity-header"
+import { EmailSummary } from "./ui/email-summary"
 import SenderFilter from "./ui/sender-filter"
 
 const EmailActivityPage = async ({
@@ -24,8 +29,10 @@ const EmailActivityPage = async ({
 }) => {
   const params = parseEmailActivitySearchParams(await searchParams)
   // Errors are shown by error.tsx, with a "Try again" button
-  const { items, total, pageCount, senders } =
-    await getEmailActivityPage(params)
+  const [{ items, total, pageCount, senders }, summary] = await Promise.all([
+    getEmailActivityPage(params),
+    getEmailActivitySummary(params.member)
+  ])
 
   // e.g. an old link to a page past the end, after a new search
   if (params.page > pageCount) {
@@ -40,20 +47,29 @@ const EmailActivityPage = async ({
     >
       <div className="@container space-y-6">
         <EmailActivityHeader />
+        <EmailSummary
+          summary={summary}
+          senderName={
+            senders.find((sender) => sender.id === params.member)?.name ?? null
+          }
+        />
 
-        <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-center">
-          <ListSearch
-            placeholder="Subject or recipient email"
-            label="Search emails"
-            className="@4xl:max-w-xs"
-          />
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @4xl:ml-auto">
-            <SenderFilter senders={senders} />
-            <RangeFilter />
-          </div>
-        </div>
-
-        <ListResults label="Sent emails">
+        <ListResults
+          label="Sent emails"
+          toolbar={
+            <>
+              <ListSearch
+                placeholder="Subject or recipient"
+                label="Search emails"
+                className="@3xl:max-w-sm"
+              />
+              <div className={listFiltersClassName}>
+                <SenderFilter senders={senders} />
+                <RangeFilter />
+              </div>
+            </>
+          }
+        >
           <EmailActivityTable
             items={items}
             resultKey={buildEmailActivityHref(params)}

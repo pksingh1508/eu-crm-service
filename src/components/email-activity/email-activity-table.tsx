@@ -1,12 +1,14 @@
 "use client"
 
-import { MailX, SearchX } from "lucide-react"
-import { useState } from "react"
+import { ChevronRight, MailX, SearchX } from "lucide-react"
+import { Fragment, useState } from "react"
 
 import ClearFiltersButton from "@/components/list/clear-filters-button"
+import { stickyHeadClassName } from "@/components/list/list-toolbar"
 import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { buildLeadPanelHref } from "@/lib/leads"
 import { cn } from "@/lib/utils"
 import type { EmailActivityItem } from "@/server/email-activity/queries"
 
@@ -19,7 +21,7 @@ import {
 import EmailDetailsSheet from "./email-details-sheet"
 
 // "all": everyone's emails, for admins. "own": a team member's own emails, so
-// there's no Sent by column, and each email links to its lead.
+// there's no Sent by column.
 export type EmailActivityScope = "all" | "own"
 
 const emptyTexts: Record<
@@ -41,7 +43,7 @@ export const EmailActivityTableHead = ({
 }: {
   scope?: EmailActivityScope
 }) => (
-  <thead className="hidden border-b bg-muted/40 @2xl:table-header-group">
+  <thead className={cn("hidden @2xl:table-header-group", stickyHeadClassName)}>
     <tr>
       <th scope="col" className={cn(headCellClassName, columns.lead)}>
         Lead
@@ -54,7 +56,7 @@ export const EmailActivityTableHead = ({
           Sent by
         </th>
       ) : null}
-      <th scope="col" className={cn(headCellClassName, columns.sent)}>
+      <th scope="col" className={cn(headCellClassName, columns.sent, "pr-13")}>
         Sent
       </th>
     </tr>
@@ -77,8 +79,8 @@ const EmailRow = ({
   <tr
     onClick={onOpen}
     className={cn(
-      "cursor-pointer border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in",
-      isActive && "bg-muted/60 hover:bg-muted/60"
+      "group cursor-pointer border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in",
+      isActive && "bg-brand/10 hover:bg-brand/10"
     )}
     // The first rows fade in one after another
     style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
@@ -115,7 +117,7 @@ const EmailRow = ({
             type="button"
             aria-haspopup="dialog"
             data-email-id={item.id}
-            className="block w-full truncate rounded-sm text-left @2xl:font-medium"
+            className="block w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl:font-medium"
           >
             {item.subject}
           </button>
@@ -140,13 +142,22 @@ const EmailRow = ({
       </td>
     ) : null}
     <td className={cn(cellClassName, columns.sent)}>
-      <time
-        dateTime={item.sentAt}
-        title={item.sentAtExact}
-        className="whitespace-nowrap text-muted-foreground"
-      >
-        {item.sentAtLabel}
-      </time>
+      <span className="flex items-center justify-end gap-4">
+        <time
+          dateTime={item.sentAt}
+          title={item.sentAtExact}
+          className="whitespace-nowrap text-muted-foreground"
+        >
+          {item.sentAtLabel}
+        </time>
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground/60 transition duration-200 group-hover:translate-x-0.5 group-hover:text-foreground",
+            isActive && "translate-x-0.5 text-brand-ink"
+          )}
+        />
+      </span>
     </td>
   </tr>
 )
@@ -197,17 +208,29 @@ const EmailActivityTable = ({
         <EmailActivityTableHead scope={scope} />
         <tbody key={resultKey}>
           {items.map((item, index) => (
-            <EmailRow
-              key={item.id}
-              item={item}
-              index={index}
-              showSender={scope === "all"}
-              isActive={isOpen && item.id === activeId}
-              onOpen={() => {
-                setActiveId(item.id)
-                setIsOpen(true)
-              }}
-            />
+            <Fragment key={item.id}>
+              {scope === "all" && item.sentOn !== items[index - 1]?.sentOn ? (
+                <tr className="border-b bg-muted/30">
+                  <th
+                    colSpan={4}
+                    scope="colgroup"
+                    className="px-5 py-2 text-left text-xs font-medium text-muted-foreground"
+                  >
+                    {item.sentOn}
+                  </th>
+                </tr>
+              ) : null}
+              <EmailRow
+                item={item}
+                index={index}
+                showSender={scope === "all"}
+                isActive={isOpen && item.id === activeId}
+                onOpen={() => {
+                  setActiveId(item.id)
+                  setIsOpen(true)
+                }}
+              />
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -235,9 +258,11 @@ const EmailActivityTable = ({
         }}
         showSender={scope === "all"}
         leadHref={
-          scope === "own" && activeItem?.leadId
+          !activeItem?.leadId
+            ? undefined
+            : scope === "own"
             ? `/team/leads/${activeItem.leadId}`
-            : undefined
+            : buildLeadPanelHref(activeItem.leadId)
         }
       />
     </>
@@ -294,7 +319,7 @@ export const EmailActivityTableSkeleton = ({
             </td>
           ) : null}
           <td className={cn(cellClassName, columns.sent)}>
-            <Skeleton className="ml-auto h-3.5 w-24" />
+            <Skeleton className="mr-8 ml-auto h-3.5 w-24" />
           </td>
         </tr>
       ))}

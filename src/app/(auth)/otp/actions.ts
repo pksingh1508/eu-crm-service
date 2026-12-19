@@ -7,9 +7,8 @@ import {
   createLoginSessionCookie,
   getLoginSessionExpiry
 } from "@/lib/login-session"
-import { hashOtp } from "@/lib/otp"
-import { getSupabaseAdminClient } from "@/lib/supabase/admin"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
+import { verifyOtpForUser } from "@/server/auth/otp"
 
 type OtpState = {
   success: boolean
@@ -60,59 +59,13 @@ export const verifyOtpAction = async (
     return { success: false, error: "Session invalid. Please sign in again." }
   }
 
-  const supabaseAdmin = getSupabaseAdminClient()
+  const { error: otpError } = await verifyOtpForUser(
+    pendingSession.user_id,
+    parsed.data.otp
+  )
 
-  const { data: otpEntry, error: fetchError } = await supabaseAdmin
-    .from("otp_requests")
-    .select("id, otp_code_hash, expires_at, consumed")
-    .eq("user_id", pendingSession.user_id)
-    .eq("consumed", false)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  if (fetchError) {
-    console.error("[verify-otp] fetch error", fetchError)
-    return {
-      success: false,
-      error: "Unable to validate OTP. Please try again."
-    }
-  }
-
-  if (!otpEntry) {
-    return {
-      success: false,
-      error: "No active OTP found. Request a new code."
-    }
-  }
-
-  if (new Date(otpEntry.expires_at).getTime() < Date.now()) {
-    return {
-      success: false,
-      error: "The OTP has expired. Please request a new code."
-    }
-  }
-
-  const providedOtpHash = hashOtp(parsed.data.otp)
-
-  if (providedOtpHash !== otpEntry.otp_code_hash) {
-    return {
-      success: false,
-      error: "Incorrect OTP. Please try again."
-    }
-  }
-
-  const { error: consumeError } = await supabaseAdmin
-    .from("otp_requests")
-    .update({ consumed: true })
-    .eq("id", otpEntry.id)
-
-  if (consumeError) {
-    console.error("[verify-otp] consume error", consumeError)
-    return {
-      success: false,
-      error: "Unable to finalize sign-in. Please try again."
-    }
+  if (otpError) {
+    return { success: false, error: otpError }
   }
 
   const loginSessionExpiresAt = getLoginSessionExpiry()

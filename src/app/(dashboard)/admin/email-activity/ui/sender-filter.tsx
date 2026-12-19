@@ -3,6 +3,7 @@
 import { UserRound } from "lucide-react"
 
 import { useUrlState } from "@/components/list/url-state"
+import { fieldClassName } from "@/components/ui/field-styles"
 import {
   Select,
   SelectContent,
@@ -11,6 +12,7 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import type { EmailActivitySearchParams } from "@/lib/email-activity"
+import { cn } from "@/lib/utils"
 import type { SenderOption } from "@/server/email-activity/queries"
 
 const SenderFilter = ({ senders }: { senders: SenderOption[] }) => {
@@ -23,7 +25,10 @@ const SenderFilter = ({ senders }: { senders: SenderOption[] }) => {
     >
       <SelectTrigger
         aria-label="Filter by sender"
-        className="h-9 w-full bg-background @xl:w-52"
+        className={cn(
+          fieldClassName,
+          "bg-background @xl:w-44 @xl:shrink-0 @5xl:w-52"
+        )}
       >
         {/* A div, as the trigger's own styles target direct <span> children */}
         <div className="flex min-w-0 items-center gap-2">

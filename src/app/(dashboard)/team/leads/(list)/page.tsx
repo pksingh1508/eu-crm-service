@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation"
 
+import LeadsFilters from "@/components/leads/leads-filters"
+import LeadsTable from "@/components/leads/leads-table"
 import StatusFilter from "@/components/leads/status-filter"
 import ListPagination from "@/components/list/list-pagination"
 import ListResults from "@/components/list/list-results"
@@ -11,18 +13,20 @@ import {
   parseLeadsSearchParams,
   TEAM_LEADS_PATH
 } from "@/lib/leads"
+import { firstValue, type RawSearchParams } from "@/lib/list-params"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 import { getTeamLeadsPage } from "@/server/leads/queries"
 
 import TeamLeadsHeader from "./ui/team-leads-header"
-import TeamLeadsList from "./ui/team-leads-list"
+import TeamLeadsEmptyState from "./ui/team-leads-empty-state"
 
 const TeamLeadsPage = async ({
   searchParams
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
+  searchParams: Promise<RawSearchParams>
 }) => {
-  const params = parseLeadsSearchParams(await searchParams)
+  const rawParams = await searchParams
+  const params = parseLeadsSearchParams(rawParams)
   const supabase = await getSupabaseServerClient()
   const {
     data: { user },
@@ -48,6 +52,8 @@ const TeamLeadsPage = async ({
     redirect(buildTeamLeadsHref({ ...params, page: pageCount }))
   }
 
+  const hasFilters = params.query !== "" || params.range !== "all"
+
   return (
     <UrlStateProvider
       pathname={TEAM_LEADS_PATH}
@@ -57,22 +63,33 @@ const TeamLeadsPage = async ({
       <div className="@container space-y-6">
         <TeamLeadsHeader />
 
-        <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
-          <ListSearch
-            placeholder="Name, email, phone or company"
-            label="Search leads"
-            className="@3xl:max-w-sm"
-          />
-          <StatusFilter counts={statusCounts} />
-        </div>
-
-        <ListResults label="Leads">
-          <TeamLeadsList
+        <ListResults
+          label="Leads"
+          toolbar={
+            <>
+              <ListSearch
+                placeholder="Name, email, phone or company"
+                label="Search leads"
+                className="@3xl:max-w-sm"
+              />
+              <StatusFilter counts={statusCounts} />
+              <LeadsFilters />
+            </>
+          }
+        >
+          <LeadsTable
+            scope="own"
             leads={leads}
-            listHref={buildTeamLeadsHref(params)}
+            resultKey={buildTeamLeadsHref(params)}
             statusCounts={statusCounts}
-            query={params.query}
-            status={params.status}
+            showStatusGroups={params.status === "all"}
+            hasFilters={hasFilters}
+            emptyState={
+              hasFilters ? undefined : (
+                <TeamLeadsEmptyState status={params.status} />
+              )
+            }
+            openLeadId={firstValue(rawParams.lead)}
           />
           {total > 0 ? (
             <ListPagination total={total} pageCount={pageCount} />

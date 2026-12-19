@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { MailX } from "lucide-react"
 
 import {
@@ -6,21 +5,14 @@ import {
   panelRowClassName,
   panelRowHoverClassName
 } from "@/components/dashboard/dashboard-panel"
+import { LeadPanelProvider, LeadPanelRow } from "@/components/leads/lead-panel"
 import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-
-import ListRowSkeleton from "./list-row-skeleton"
-
-export type RecentEmail = {
-  id: string
-  created_at: string
-  subject: string | null
-  lead: { id: string; name: string; email: string | null } | null
-}
-
-export const RECENT_EMAILS_LIMIT = 8
+import type { LeadListItem, RecentEmail } from "@/server/leads/queries"
+import { RECENT_EMAILS_LIMIT } from "@/server/team-dashboard/queries"
 
 const panel = {
   title: "Recent emails",
@@ -28,13 +20,24 @@ const panel = {
   href: "/team/email"
 }
 
+const rowClassName = cn(panelRowClassName, "flex-1")
+
 const EmailRowContent = ({ email }: { email: RecentEmail }) => (
   <>
-    <InitialsAvatar name={email.lead?.name ?? "?"} />
+    <InitialsAvatar name={email.lead?.name ?? "?"} className="size-9" />
     <div className="min-w-0 flex-1">
-      <p className="truncate text-sm font-medium">
-        {email.lead?.name ?? "Unknown lead"}
-      </p>
+      {email.lead ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-lead-id={email.lead.id}
+          className="block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {email.lead.name}
+        </button>
+      ) : (
+        <p className="truncate text-sm font-medium">Unknown lead</p>
+      )}
       <p className="truncate text-xs text-muted-foreground">
         {email.subject?.trim() || "(No subject)"}
       </p>
@@ -46,6 +49,14 @@ const EmailRowContent = ({ email }: { email: RecentEmail }) => (
   </>
 )
 
+// Each lead once, also when it got more than one of the emails
+const getLeads = (emails: RecentEmail[]): LeadListItem[] =>
+  Array.from(
+    new Map(
+      emails.flatMap(({ lead }) => (lead ? [[lead.id, lead] as const] : []))
+    ).values()
+  )
+
 export const RecentEmails = ({
   emails,
   className
@@ -54,45 +65,55 @@ export const RecentEmails = ({
   className?: string
 }) => (
   <DashboardPanel {...panel} className={className}>
-    <div
-      className="motion-safe:animate-fade-in-up"
-      style={{ animationDelay: "240ms" }}
-    >
-      {emails.length === 0 ? (
-        <EmptyState
-          icon={MailX}
-          title="No emails yet"
-          description="Emails you send to leads will show up here."
-        />
-      ) : (
-        <ul className="divide-y">
-          {emails.map((email) => (
-            <li key={email.id}>
-              {email.lead ? (
-                <Link
-                  href={`/team/leads/${email.lead.id}`}
-                  className={cn(panelRowClassName, panelRowHoverClassName)}
-                >
-                  <EmailRowContent email={email} />
-                </Link>
-              ) : (
-                <div className={panelRowClassName}>
-                  <EmailRowContent email={email} />
-                </div>
-              )}
-            </li>
-          ))}
+    {emails.length === 0 ? (
+      <EmptyState
+        className="flex-1"
+        icon={MailX}
+        title="No emails yet"
+        description="Emails you send to leads will show up here."
+      />
+    ) : (
+      // A click opens the lead on this page
+      <LeadPanelProvider leads={getLeads(emails)}>
+        <ul className="flex flex-1 flex-col divide-y">
+          {emails.map((email) =>
+            email.lead ? (
+              <LeadPanelRow
+                as="li"
+                key={email.id}
+                leadId={email.lead.id}
+                className={cn(rowClassName, panelRowHoverClassName)}
+              >
+                <EmailRowContent email={email} />
+              </LeadPanelRow>
+            ) : (
+              <li key={email.id} className={rowClassName}>
+                <EmailRowContent email={email} />
+              </li>
+            )
+          )}
         </ul>
-      )}
-    </div>
+      </LeadPanelProvider>
+    )}
   </DashboardPanel>
 )
 
 export const RecentEmailsSkeleton = ({ className }: { className?: string }) => (
   <DashboardPanel {...panel} className={className}>
-    <ul className="divide-y">
+    <ul className="flex flex-1 flex-col divide-y">
       {Array.from({ length: RECENT_EMAILS_LIMIT }, (_, index) => (
-        <ListRowSkeleton key={index} />
+        <li key={index} className={rowClassName}>
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <div className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-56 max-w-full" />
+            </div>
+          </div>
+          <Skeleton className="h-3 w-16 shrink-0" />
+        </li>
       ))}
     </ul>
   </DashboardPanel>

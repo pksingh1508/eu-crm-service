@@ -1,5 +1,5 @@
 /*
-  Quill's "snow" theme restyled to match the app: black and white, the app
+  Quill's "snow" theme restyled to match the app: the theme's colors, the app
   font for the controls, rounded corners and soft transitions. The text area
   keeps an email-like font, since that's roughly how recipients will see it.
   Everything is scoped to .email-editor / .email-preview.
@@ -11,7 +11,7 @@
 }
 
 .email-editor:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--brand) 15%, transparent);
 }
 
 /* Until Quill has rendered its toolbar, the skeleton stands in for it */
@@ -189,7 +189,10 @@
 .email-editor .ql-container.ql-snow {
   border: 1px solid var(--border);
   border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
-  background: var(--background);
+  /* White in dark mode too: emails arrive on white, and the text colors picked
+     here have to look the same there */
+  background: #fff;
+  color: #111;
   font-size: 14px;
 }
 
@@ -205,7 +208,7 @@
 .email-editor .ql-editor::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  background: rgb(0 0 0 / 0.2);
   background-clip: padding-box;
 }
 
@@ -218,7 +221,7 @@
   background: var(--popover);
   box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.3);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), sans-serif;
+  font-family: var(--font-app), sans-serif;
   font-size: 13px;
   padding: 8px 12px;
   animation: email-editor-pop 150ms ease-out;

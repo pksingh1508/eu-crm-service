@@ -1,5 +1,7 @@
 'use client'
 
+import { Send } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { useUiStore } from "@/stores/ui-store"
 
@@ -13,14 +15,15 @@ const SendEmailButton = ({ leadId, disabled = false }: SendEmailButtonProps) => 
 
   return (
     <Button
-      size="sm"
+      size="lg"
       onClick={() => openEmailComposer(leadId)}
       disabled={disabled}
+      className="rounded-lg bg-brand text-brand-foreground hover:bg-brand/85"
     >
+      <Send />
       Send email
     </Button>
   )
 }
 
 export default SendEmailButton
-

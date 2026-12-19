@@ -1,128 +1,90 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation"
 
-import EmailComposer from "./ui/email-composer";
-import LeadTimeline from "./ui/lead-timeline";
-import SendEmailButton from "./ui/send-email-button";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AppliedAgain } from "@/components/leads/applied-again"
+import LeadCard from "@/components/leads/lead-card"
+import LeadContact from "@/components/leads/lead-contact"
+import LeadSource from "@/components/leads/lead-source"
+import { LeadState } from "@/components/leads/lead-state"
+import LeadTimeline from "@/components/leads/lead-timeline"
+import InitialsAvatar from "@/components/ui/initials-avatar"
+import RelativeTime from "@/components/ui/relative-time"
+import { getSupabaseAdminClient } from "@/lib/supabase/admin"
+import { getSupabaseServerClient } from "@/lib/supabase/server"
+import { getLead, getLeadEvents } from "@/server/leads/details"
 
-type LeadDetails = {
-  id: string;
-  name: string;
-  email: string | null;
-  company: string | null;
-  phone: string | null;
-  notes: string | null;
-  status: string;
-  source: Record<string, any> | null;
-  assigned_to: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-type LeadEventRow = {
-  id: string;
-  event_type: string;
-  payload: Record<string, any> | null;
-  created_at: string;
-  profiles: {
-    full_name: string | null;
-    email: string | null;
-  } | null;
-};
-
-type LeadDetailSearchParams = {
-  returnTo?: string;
-};
+import BackToLeads from "./ui/back-to-leads"
+import LeadEmailComposer from "./ui/lead-email-composer"
+import SendEmailButton from "./ui/send-email-button"
 
 const getLeadsReturnHref = (returnTo?: string) => {
   if (!returnTo) {
-    return "/team/leads";
+    return "/team/leads"
   }
 
   try {
-    const url = new URL(returnTo, "http://localhost");
+    const url = new URL(returnTo, "http://localhost")
 
     if (url.origin !== "http://localhost" || url.pathname !== "/team/leads") {
-      return "/team/leads";
+      return "/team/leads"
     }
 
-    return `${url.pathname}${url.search}`;
+    return `${url.pathname}${url.search}`
   } catch {
-    return "/team/leads";
+    return "/team/leads"
   }
-};
+}
 
 const LeadDetailPage = async ({
   params,
   searchParams
 }: {
-  params: Promise<{ leadId: string }>;
-  searchParams: Promise<LeadDetailSearchParams>;
+  params: Promise<{ leadId: string }>
+  searchParams: Promise<{ returnTo?: string }>
 }) => {
-  const resolvedParams = await params;
-  const resolvedSearchParams = await searchParams;
-  const leadsReturnHref = getLeadsReturnHref(resolvedSearchParams.returnTo);
-  const supabase = await getSupabaseServerClient();
+  const { leadId } = await params
+  const { returnTo } = await searchParams
+  const supabase = await getSupabaseServerClient()
   const {
     data: { user },
     error: userError
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser()
 
   if (userError) {
-    console.error("[team-lead-detail] failed to verify auth user", userError);
+    console.error("[team-lead-detail] failed to verify auth user", userError)
   }
 
   if (!user) {
-    redirect("/login");
+    redirect("/login")
   }
 
-  const supabaseAdmin = getSupabaseAdminClient();
+  const lead = await getLead(leadId).catch((error) => {
+    console.error("[team-lead-detail] load error", error)
+    return null
+  })
 
-  const { data: leadData, error: leadError } = await supabaseAdmin
-    .from("leads")
-    .select(
-      "id, name, email, company, phone, notes, status, source, assigned_to, created_at, updated_at"
-    )
-    .eq("id", resolvedParams.leadId)
-    .maybeSingle();
-
-  if (leadError) {
-    console.error("[team-lead-detail] load error", leadError);
-    redirect("/team/leads");
+  if (!lead) {
+    redirect("/team/leads")
   }
 
-  if (!leadData) {
-    redirect("/team/leads");
-  }
-
-  const lead = leadData as LeadDetails;
-
-  const [
-    { data: eventsData },
-    { data: profileData },
-    { data: templatesData }
-  ] = await Promise.all([
-    supabaseAdmin
-      .from("lead_events")
-      .select("id, event_type, payload, created_at")
-      .eq("lead_id", lead.id)
-      .order("created_at", { ascending: false }),
-    supabaseAdmin
-      .from("profiles")
-      .select("workspace_email_id")
-      .eq("id", user.id)
-      .maybeSingle(),
-    supabaseAdmin
-      .from("email_templates")
-      .select("id, template_name, subject, body_html, body_text")
-      .order("updated_at", { ascending: false })
-  ]);
-  const events = (eventsData ?? []) as unknown as LeadEventRow[];
-  const workspaceEmailId = profileData?.workspace_email_id ?? null;
+  const supabaseAdmin = getSupabaseAdminClient()
+  const [events, { data: profileData }, { data: templatesData }] =
+    await Promise.all([
+      // The rest of the page is still useful without the history
+      getLeadEvents(lead.id, user.id).catch((error) => {
+        console.error("[team-lead-detail] failed to load events", error)
+        return []
+      }),
+      supabaseAdmin
+        .from("profiles")
+        .select("workspace_email_id")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("email_templates")
+        .select("id, template_name, subject, body_html, body_text")
+        .order("updated_at", { ascending: false })
+    ])
+  const workspaceEmailId = profileData?.workspace_email_id ?? null
   const templates =
     templatesData?.map((template) => ({
       id: template.id,
@@ -130,89 +92,95 @@ const LeadDetailPage = async ({
       subject: template.subject,
       bodyHtml: template.body_html,
       bodyText: template.body_text
-    })) ?? [];
+    })) ?? []
 
-  const leadInfoItems = [
-    { label: "Email", value: lead.email ?? "—" },
-    // { label: "Company", value: lead.company ?? "—" },
-    { label: "Phone", value: lead.phone ?? "—" },
-    { label: "Status", value: lead.status },
-    {
-      label: "Last updated",
-      value: new Date(lead.updated_at).toLocaleString()
-    }
-  ];
+  const message = lead.message?.trim()
+  const notes = lead.notes?.trim()
+  const blockedReason = !lead.email
+    ? "This lead has no email address."
+    : !workspaceEmailId
+    ? "You have no mailbox assigned yet. Please ask an administrator."
+    : null
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" asChild className="-ml-2 px-2">
-          <Link href={leadsReturnHref} className="flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back to leads
-          </Link>
-        </Button>
-      </div>
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
-        <div>
-          <p className="text-sm uppercase tracking-wide text-slate-500">Lead</p>
-          <h1 className="text-3xl font-semibold text-slate-900">{lead.name}</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            {lead.notes ?? "No notes yet. Add context as you progress."}
-          </p>
+    <div className="@container space-y-4 md:space-y-6">
+      <BackToLeads href={getLeadsReturnHref(returnTo)} />
+
+      <header className="relative isolate flex flex-col gap-5 overflow-hidden rounded-xl border bg-card p-5 text-card-foreground shadow-xs motion-safe:animate-fade-in-up @2xl:flex-row @2xl:items-center @2xl:justify-between md:p-6">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[radial-gradient(45%_160%_at_100%_0%,color-mix(in_oklab,var(--brand)_22%,transparent),transparent)]"
+        />
+        <div className="flex min-w-0 items-center gap-4">
+          <InitialsAvatar
+            name={lead.name}
+            className="size-14 border-transparent bg-brand text-lg text-brand-foreground"
+          />
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight break-words sm:text-3xl">
+              {lead.name}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <LeadState status={lead.status} waitingSince={lead.updated_at} />
+              <span>
+                Added <RelativeTime date={lead.created_at} />
+              </span>
+              <AppliedAgain lead={lead} />
+            </div>
+          </div>
         </div>
-        {lead.status !== "email-send" && (
-          <div className="flex flex-col items-start gap-2 md:items-end">
-            <SendEmailButton leadId={lead.id} disabled={!workspaceEmailId} />
-            {!workspaceEmailId ? (
-              <p className="text-xs text-rose-600">
-                No workspace mailbox assigned. Please contact an administrator.
+        {lead.status !== "email-send" ? (
+          <div className="flex shrink-0 flex-col gap-2 @2xl:items-end">
+            <SendEmailButton
+              leadId={lead.id}
+              disabled={Boolean(blockedReason)}
+            />
+            {blockedReason ? (
+              <p className="max-w-64 text-xs text-destructive @2xl:text-right">
+                {blockedReason}
               </p>
             ) : null}
           </div>
-        )}
-      </div>
+        ) : null}
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <LeadTimeline events={events} />
-
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Lead information
-            </h2>
-            <dl className="mt-4 space-y-3">
-              {leadInfoItems.map((item) => (
-                <div key={item.label} className="flex flex-col">
-                  <dt className="text-xs uppercase tracking-wide text-slate-500">
-                    {item.label}
-                  </dt>
-                  <dd className="text-sm text-slate-900">{item.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          {lead.source ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Source metadata
-              </h2>
-              <pre className="mt-3 overflow-x-auto rounded-md bg-slate-950/90 p-4 text-xs text-slate-100">
-                {JSON.stringify(lead.source, null, 2)}
-              </pre>
-            </div>
-          ) : null}
+      <div className="grid items-start gap-4 md:gap-6 @4xl:grid-cols-5">
+        {/* On narrow screens the contact details come first */}
+        <div className="flex flex-col gap-4 md:gap-6 @4xl:order-2 @4xl:col-span-2">
+          <LeadContact
+            email={lead.email}
+            phone={lead.phone}
+            company={lead.company}
+          />
+          <LeadSource source={lead.source} className="hidden @4xl:block" />
         </div>
+        <div className="flex flex-col gap-4 md:gap-6 @4xl:col-span-3">
+          {message ? (
+            <LeadCard title="Message">
+              <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">
+                {message}
+              </p>
+            </LeadCard>
+          ) : null}
+          {notes ? (
+            <LeadCard title="Notes">
+              <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">
+                {notes}
+              </p>
+            </LeadCard>
+          ) : null}
+          <LeadTimeline events={events} lead={lead} />
+        </div>
+        <LeadSource source={lead.source} className="@4xl:hidden" />
       </div>
 
-      <EmailComposer
+      <LeadEmailComposer
         lead={{ id: lead.id, name: lead.name, email: lead.email }}
         workspaceEmailId={workspaceEmailId}
         templates={templates}
       />
     </div>
-  );
-};
+  )
+}
 
-export default LeadDetailPage;
+export default LeadDetailPage

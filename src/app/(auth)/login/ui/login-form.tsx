@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useActionState } from "react"
-import { useFormStatus } from "react-dom"
+import { useActionState, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Eye, EyeOff } from "lucide-react"
+
+import AuthError from "@/components/auth/auth-error"
+import AuthSubmitButton from "@/components/auth/auth-submit-button"
+import { cn } from "@/lib/utils"
 
 import { loginAction } from "../actions"
 
@@ -11,23 +15,19 @@ const initialState = {
   error: undefined as string | undefined
 }
 
-const SubmitButton = () => {
-  const { pending } = useFormStatus()
-
-  return (
-    <button
-      type="submit"
-      className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
-      disabled={pending}
-    >
-      {pending ? "Sending OTP..." : "Continue"}
-    </button>
-  )
-}
+const inputClassName =
+  "auth-input h-12 w-full rounded-xl border border-white/12 bg-white/[0.06] px-4 text-base text-white outline-none backdrop-blur-md transition-[border-color,background-color,box-shadow] duration-300 placeholder:text-white/40 hover:border-white/25 focus:border-[#facc05]/70 focus:bg-white/[0.08] focus:ring-4 focus:ring-[#facc05]/15 sm:text-sm"
 
 const LoginForm = () => {
   const router = useRouter()
-  const [state, formAction] = useActionState(loginAction, initialState)
+  const [state, formAction, isPending] = useActionState(
+    loginAction,
+    initialState
+  )
+  // Controlled, because React resets uncontrolled fields after a form action
+  // and a wrong password shouldn't cost people their email
+  const [email, setEmail] = useState("")
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false)
 
   useEffect(() => {
     if (state.success) {
@@ -35,17 +35,20 @@ const LoginForm = () => {
     }
   }, [state.success, router])
 
-  return (
-    <form action={formAction} className="mt-8 space-y-6">
-      {state.error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {state.error}
-        </div>
-      ) : null}
+  // Stays busy after success too, until the passcode page has loaded
+  const isBusy = isPending || state.success
+  const PasswordIcon = isPasswordVisible ? EyeOff : Eye
 
-      <div className="space-y-4">
-        <div className="grid gap-2 text-left">
-          <label htmlFor="email" className="text-sm font-medium text-slate-700">
+  return (
+    <form action={formAction} className="mt-9">
+      <AuthError
+        message={state.error}
+        isVisible={Boolean(state.error) && !isBusy}
+      />
+
+      <div className="space-y-5">
+        <div className="grid animate-rise gap-2 [animation-delay:200ms] motion-reduce:animate-none">
+          <label htmlFor="email" className="text-sm font-medium text-white/80">
             Email
           </label>
           <input
@@ -53,38 +56,55 @@ const LoginForm = () => {
             name="email"
             type="email"
             autoComplete="email"
+            placeholder="you@company.com"
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className={inputClassName}
           />
         </div>
-        <div className="grid gap-2 text-left">
+
+        <div className="grid animate-rise gap-2 [animation-delay:260ms] motion-reduce:animate-none">
           <label
             htmlFor="password"
-            className="text-sm font-medium text-slate-700"
+            className="text-sm font-medium text-white/80"
           >
             Password
           </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
-          />
+          <div className="relative">
+            <input
+              id="password"
+              name="password"
+              type={isPasswordVisible ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              required
+              className={cn(inputClassName, "pr-12")}
+            />
+            <button
+              type="button"
+              aria-label="Show password"
+              aria-pressed={isPasswordVisible}
+              onClick={() => setIsPasswordVisible((visible) => !visible)}
+              className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg text-white/55 outline-none transition-colors hover:text-white focus-visible:text-white focus-visible:ring-2 focus-visible:ring-[#facc05]/70"
+            >
+              <PasswordIcon className="size-4" aria-hidden />
+            </button>
+          </div>
         </div>
       </div>
 
-      <SubmitButton />
-      <p className="text-center text-xs text-slate-500">
-        You&apos;ll receive a one-time passcode after a successful password
-        check.
+      <div className="mt-7 animate-rise [animation-delay:320ms] motion-reduce:animate-none">
+        <AuthSubmitButton isBusy={isBusy} busyLabel="Sending passcode…">
+          Continue
+        </AuthSubmitButton>
+      </div>
+
+      <p className="mt-6 animate-rise text-center text-xs text-white/60 [animation-delay:380ms] motion-reduce:animate-none">
+        We&apos;ll email a one-time passcode to the office to finish signing in.
       </p>
     </form>
   )
 }
 
 export default LoginForm
-
-
-
