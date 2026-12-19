@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Send } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -23,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui-store";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -78,6 +80,9 @@ const plainTextToHtml = (text: string) =>
     .split(/\n{2,}/)
     .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br />")}</p>`)
     .join("");
+
+const fieldClassName =
+  "h-10 rounded-lg transition-[border-color,box-shadow] duration-200 focus:border-brand focus:ring-4 focus:ring-brand/15 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/15";
 
 const EmailComposer = ({
   lead,
@@ -155,7 +160,7 @@ const EmailComposer = ({
     const trimmedTextBody = textBody.trim();
 
     if (!trimmedSubject || !trimmedTextBody) {
-      setError("Please provide a subject and plain text body.");
+      setError("Please add a subject and a message.");
       return;
     }
 
@@ -198,7 +203,10 @@ const EmailComposer = ({
     } catch (err) {
       console.error("[email-composer] send failed", err);
       setError(
-        err instanceof Error
+        // fetch() throws a TypeError when the request doesn't get through
+        err instanceof TypeError
+          ? "Couldn't reach the server. Check your connection and try again."
+          : err instanceof Error
           ? err.message
           : "Unexpected error while sending email."
       );
@@ -209,114 +217,109 @@ const EmailComposer = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={closeEmailComposer}>
-      <DialogContent className="max-w-2xl sm:max-w-3xl w-[95vw] overflow-hidden p-0">
-        <div className="flex max-h-[calc(100vh-4rem)] flex-col">
-          <div className="space-y-2 border-b p-6">
-            <DialogHeader className="space-y-2">
-              <DialogTitle>Send email to {lead.name ?? lead.email}</DialogTitle>
-              <DialogDescription>
-                Use a template or write from scratch. Emails send via your
-                assigned workspace mailbox.
-              </DialogDescription>
-            </DialogHeader>
-          </div>
+      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0 max-sm:h-dvh sm:rounded-xl">
+        <div className="flex min-h-0 flex-col sm:max-h-[calc(100dvh-4rem)]">
+          <DialogHeader className="space-y-1.5 border-b px-6 py-5 pr-12 text-left">
+            <DialogTitle className="leading-snug">
+              Email {lead.name || lead.email}
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              To {lead.email ?? "no email address"}, sent from your workspace
+              mailbox.
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-6 pb-6">
-            <div className="space-y-4 pb-4">
-              <div className="grid gap-2">
-                <label className="text-sm font-medium text-foreground">
-                  Template
-                </label>
-                <Select
-                  value={selectedTemplateId ?? ""}
-                  onValueChange={handleTemplateChange}
-                  disabled={templates.length === 0}
-                >
-                  <SelectTrigger>
-                    <SelectValue
-                      placeholder={
-                        templates.length === 0
-                          ? "No templates available"
-                          : "Choose a template (optional)"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>
-                        {template.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid gap-2">
-                <label
-                  htmlFor="subject"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Subject
-                </label>
-                <Input
-                  id="subject"
-                  value={subject}
-                  onChange={(event) => setSubject(event.target.value)}
-                  placeholder="Email subject"
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <label
-                  htmlFor="textBody"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Plain text body
-                </label>
-                <Textarea
-                  id="textBody"
-                  value={textBody}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setTextBody(value);
-                    if (selectedTemplateId && htmlBody) {
-                      setHtmlBody(null);
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="grid gap-2">
+              <label htmlFor="template" className="text-sm font-medium">
+                Template
+              </label>
+              <Select
+                value={selectedTemplateId ?? ""}
+                onValueChange={handleTemplateChange}
+                disabled={templates.length === 0}
+              >
+                <SelectTrigger id="template" className={fieldClassName}>
+                  <SelectValue
+                    placeholder={
+                      templates.length === 0
+                        ? "No templates available"
+                        : "Choose a template (optional)"
                     }
-                  }}
-                  rows={6}
-                  placeholder="Compose your message..."
-                />
-              </div>
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {templates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              {feedback ? (
-                <p className="text-sm text-emerald-600 dark:text-emerald-400">{feedback}</p>
-              ) : null}
+            <div className="grid gap-2">
+              <label htmlFor="subject" className="text-sm font-medium">
+                Subject
+              </label>
+              <Input
+                id="subject"
+                value={subject}
+                onChange={(event) => setSubject(event.target.value)}
+                placeholder="What is this email about?"
+                className={fieldClassName}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <label htmlFor="textBody" className="text-sm font-medium">
+                Message
+              </label>
+              <Textarea
+                id="textBody"
+                value={textBody}
+                onChange={(event) => {
+                  setTextBody(event.target.value);
+                  if (selectedTemplateId && htmlBody) {
+                    setHtmlBody(null);
+                  }
+                }}
+                rows={10}
+                placeholder="Write your message…"
+                className={cn(fieldClassName, "h-auto py-2.5 leading-relaxed")}
+              />
             </div>
           </div>
 
-          <DialogFooter className="flex shrink-0 items-center justify-between gap-2 border-t px-6 py-4">
+          <DialogFooter className="shrink-0 items-center gap-3 border-t px-6 py-4 sm:space-x-0">
+            <p
+              role="status"
+              className={cn(
+                "w-full text-sm sm:mr-auto sm:w-auto",
+                error
+                  ? "text-destructive"
+                  : "text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {error ?? feedback}
+            </p>
             <Button
-              variant="outline"
+              variant="ghost"
               type="button"
               onClick={closeEmailComposer}
               disabled={isSending}
+              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button
               type="button"
               onClick={handleSend}
-              disabled={isSending || !workspaceEmailId}
+              disabled={isSending || !workspaceEmailId || Boolean(feedback)}
+              className="w-full bg-brand text-brand-foreground hover:bg-brand/85 sm:w-auto"
             >
-              {isSending ? (
-                <>
-                  <Spinner className="mr-2" />
-                  sending...
-                </>
-              ) : (
-                "Send email"
-              )}
+              {isSending ? <Spinner /> : <Send />}
+              {isSending ? "Sending…" : "Send email"}
             </Button>
           </DialogFooter>
         </div>

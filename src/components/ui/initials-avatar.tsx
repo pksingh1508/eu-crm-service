@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils"
+
 // First letter (or digit) of the first two words, e.g. "Anna Nowak" -> "AN"
 const getInitials = (name: string) =>
   name
@@ -9,10 +11,19 @@ const getInitials = (name: string) =>
     .join("")
     .toUpperCase() || "?"
 
-const InitialsAvatar = ({ name }: { name: string }) => (
+const InitialsAvatar = ({
+  name,
+  className
+}: {
+  name: string
+  className?: string
+}) => (
   <span
     aria-hidden="true"
-    className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-muted/60 text-[11px] font-semibold text-foreground/80"
+    className={cn(
+      "flex size-8 shrink-0 items-center justify-center rounded-full border bg-muted/60 text-[11px] font-semibold text-foreground/80",
+      className
+    )}
   >
     {getInitials(name)}
   </span>

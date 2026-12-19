@@ -1,12 +1,21 @@
-type LeadEventRow = {
+import { ChevronRight, CircleDot, Send, UserPlus } from "lucide-react"
+
+import RelativeTime from "@/components/ui/relative-time"
+import { getLeadStatusLabel } from "@/lib/leads"
+import { cn } from "@/lib/utils"
+
+import LeadCard from "./lead-card"
+
+export type LeadEvent = {
   id: string
   event_type: string
-  payload: Record<string, any> | null
   created_at: string
-  profiles: {
-    full_name: string | null
-    email: string | null
-  } | null
+  subject: string | null
+  body: string | null
+  message: string | null
+  status: string | null
+  // "you", a name, or null when it's not known
+  actor: string | null
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -20,56 +29,116 @@ const EVENT_LABELS: Record<string, string> = {
   email_received: "Email received"
 }
 
-const LeadTimeline = ({ events }: { events: LeadEventRow[] }) => {
-  if (events.length === 0) {
-    return (
-      <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
-        <p className="text-sm text-muted-foreground">
-          No activity logged for this lead yet.
-        </p>
+type TimelineItemProps = {
+  icon: React.ReactNode
+  title: string
+  date: string
+  isHighlighted?: boolean
+  children?: React.ReactNode
+}
+
+const TimelineItem = ({
+  icon,
+  title,
+  date,
+  isHighlighted = false,
+  children
+}: TimelineItemProps) => (
+  <li className="group/item relative flex gap-4 pb-6 last:pb-0">
+    {/* The line to the next item */}
+    <span
+      aria-hidden="true"
+      className="absolute top-9 bottom-1 left-4 w-px -translate-x-1/2 bg-border group-last/item:hidden"
+    />
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-8 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5",
+        isHighlighted
+          ? "bg-brand text-brand-foreground"
+          : "border bg-muted/60 text-muted-foreground"
+      )}
+    >
+      {icon}
+    </span>
+    <div className="min-w-0 flex-1 pt-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <p className="text-sm font-medium">{title}</p>
+        <RelativeTime date={date} className="text-xs text-muted-foreground" />
       </div>
+      {children}
+    </div>
+  </li>
+)
+
+const EmailEvent = ({ event }: { event: LeadEvent }) => {
+  const subject = event.subject?.trim() || "(No subject)"
+  const body = event.body?.trim()
+
+  if (!body) {
+    return (
+      <p className="mt-1 text-sm break-words text-muted-foreground">
+        {subject}
+      </p>
     )
   }
 
   return (
-    <div className="rounded-xl border bg-card p-6 text-card-foreground shadow-xs">
-      <h2 className="text-lg font-semibold">Timeline</h2>
-      <ol className="mt-4 space-y-6">
-        {events.map((event) => {
-          const label =
-            EVENT_LABELS[event.event_type] ?? event.event_type.replace("_", " ")
-          const actor =
-            event.profiles?.full_name ??
-            event.profiles?.email ??
-            "System"
-          const timestamp = new Date(event.created_at).toLocaleString()
-          const description =
-            event.event_type === "email_sent"
-              ? event.payload?.subject ?? "Email sent"
-              : event.payload?.message ??
-                event.payload?.status ??
-                ""
-
-          return (
-            <li key={event.id} className="relative pl-6">
-              <span className="absolute left-0 top-1 h-2 w-2 rounded-full bg-brand" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold">
-                  {label}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {timestamp} - {actor}
-                </p>
-                {description ? (
-                  <p className="text-sm text-muted-foreground">{description}</p>
-                ) : null}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
+    <details className="group mt-2 overflow-hidden rounded-lg border bg-muted/30">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 truncate">{subject}</span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-90"
+        />
+      </summary>
+      <p className="border-t px-3.5 py-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground motion-safe:animate-fade-in">
+        {body}
+      </p>
+    </details>
   )
 }
+
+type LeadTimelineProps = {
+  events: LeadEvent[]
+  createdAt: string
+}
+
+const LeadTimeline = ({ events, createdAt }: LeadTimelineProps) => (
+  <LeadCard title="Timeline">
+    <ol>
+      {events.map((event) => {
+        const label =
+          EVENT_LABELS[event.event_type] ?? event.event_type.replace(/_/g, " ")
+        const isEmail = event.event_type === "email_sent"
+        const description =
+          event.message ??
+          (event.status ? getLeadStatusLabel(event.status) : null)
+
+        return (
+          <TimelineItem
+            key={event.id}
+            icon={isEmail ? <Send /> : <CircleDot />}
+            title={event.actor ? `${label} by ${event.actor}` : label}
+            date={event.created_at}
+            isHighlighted={isEmail}
+          >
+            {isEmail ? (
+              <EmailEvent event={event} />
+            ) : description ? (
+              <p className="mt-1 text-sm break-words text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
+          </TimelineItem>
+        )
+      })}
+      {/* New leads have no event of their own, so the list starts from here */}
+      {events.some((event) => event.event_type === "created") ? null : (
+        <TimelineItem icon={<UserPlus />} title="Lead came in" date={createdAt} />
+      )}
+    </ol>
+  </LeadCard>
+)
 
 export default LeadTimeline
