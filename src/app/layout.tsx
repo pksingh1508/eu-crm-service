@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Onest } from "next/font/google";
 
 import AuthProvider from "./providers/auth-provider";
 import "./globals.css";
@@ -8,9 +8,14 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import ThemeProvider from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// The app's font, for both admins and the team. "latin-ext" has the Polish
+// letters; Cyrillic is loaded when a page needs it.
+const appFont = Onest({
+  variable: "--font-app",
+  subsets: ["latin", "latin-ext"],
+});
+const monoFont = Geist_Mono({
+  variable: "--font-app-mono",
   subsets: ["latin"],
 });
 
@@ -67,7 +72,7 @@ const RootLayout = async ({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${appFont.variable} ${monoFont.variable}`}
       // next-themes sets the theme class before React loads
       suppressHydrationWarning
     >
