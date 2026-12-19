@@ -30,7 +30,7 @@ const getPageItems = (page: number, pageCount: number) => {
 }
 
 const pageButtonClassName =
-  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm tabular-nums transition-colors duration-150"
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm tabular-nums outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring"
 
 type PageLinkProps = {
   href: string
@@ -77,7 +77,7 @@ const PageLink = ({
       className={cn(
         pageButtonClassName,
         isCurrent
-          ? "bg-primary font-medium text-primary-foreground"
+          ? "bg-brand font-medium text-brand-foreground"
           : "text-foreground/80 hover:bg-muted hover:text-foreground"
       )}
     >

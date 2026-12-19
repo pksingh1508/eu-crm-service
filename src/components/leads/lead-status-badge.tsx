@@ -15,8 +15,8 @@ const LeadStatusBadge = ({
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
         isNew
-          ? "border-transparent bg-primary text-primary-foreground"
-          : "bg-background text-foreground/80",
+          ? "border-transparent bg-brand text-brand-foreground"
+          : "bg-muted/50 text-muted-foreground",
         className
       )}
     >
@@ -24,7 +24,7 @@ const LeadStatusBadge = ({
         aria-hidden="true"
         className={cn(
           "size-1.5 rounded-full",
-          isNew ? "bg-primary-foreground" : "bg-foreground/40"
+          isNew ? "bg-brand-foreground" : "bg-foreground/30"
         )}
       />
       {getLeadStatusLabel(status)}

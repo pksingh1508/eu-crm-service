@@ -54,16 +54,19 @@ const EmailCenterPage = async ({
       <div className="@container space-y-6">
         <TeamEmailHeader />
 
-        <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
-          <ListSearch
-            placeholder="Lead name or email"
-            label="Search emails"
-            className="@3xl:max-w-sm"
-          />
-          <RangeFilter />
-        </div>
-
-        <ListResults label="Sent emails">
+        <ListResults
+          label="Sent emails"
+          toolbar={
+            <>
+              <ListSearch
+                placeholder="Lead name or email"
+                label="Search emails"
+                className="@3xl:max-w-sm"
+              />
+              <RangeFilter />
+            </>
+          }
+        >
           <EmailActivityTable
             items={items}
             resultKey={buildTeamEmailHref(params)}

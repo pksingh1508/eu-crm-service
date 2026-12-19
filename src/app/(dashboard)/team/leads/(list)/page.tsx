@@ -57,16 +57,19 @@ const TeamLeadsPage = async ({
       <div className="@container space-y-6">
         <TeamLeadsHeader />
 
-        <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
-          <ListSearch
-            placeholder="Name, email, phone or company"
-            label="Search leads"
-            className="@3xl:max-w-sm"
-          />
-          <StatusFilter counts={statusCounts} />
-        </div>
-
-        <ListResults label="Leads">
+        <ListResults
+          label="Leads"
+          toolbar={
+            <>
+              <ListSearch
+                placeholder="Name, email, phone or company"
+                label="Search leads"
+                className="@3xl:max-w-sm"
+              />
+              <StatusFilter counts={statusCounts} />
+            </>
+          }
+        >
           <TeamLeadsList
             leads={leads}
             listHref={buildTeamLeadsHref(params)}

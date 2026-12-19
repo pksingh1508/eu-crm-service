@@ -1,6 +1,6 @@
 "use client"
 
-import { MailX, SearchX } from "lucide-react"
+import { ChevronRight, MailX, SearchX } from "lucide-react"
 import { useState } from "react"
 
 import ClearFiltersButton from "@/components/list/clear-filters-button"
@@ -54,7 +54,7 @@ export const EmailActivityTableHead = ({
           Sent by
         </th>
       ) : null}
-      <th scope="col" className={cn(headCellClassName, columns.sent)}>
+      <th scope="col" className={cn(headCellClassName, columns.sent, "pr-13")}>
         Sent
       </th>
     </tr>
@@ -77,8 +77,8 @@ const EmailRow = ({
   <tr
     onClick={onOpen}
     className={cn(
-      "cursor-pointer border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in",
-      isActive && "bg-muted/60 hover:bg-muted/60"
+      "group cursor-pointer border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in",
+      isActive && "bg-brand/10 hover:bg-brand/10"
     )}
     // The first rows fade in one after another
     style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
@@ -115,7 +115,7 @@ const EmailRow = ({
             type="button"
             aria-haspopup="dialog"
             data-email-id={item.id}
-            className="block w-full truncate rounded-sm text-left @2xl:font-medium"
+            className="block w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl:font-medium"
           >
             {item.subject}
           </button>
@@ -140,13 +140,22 @@ const EmailRow = ({
       </td>
     ) : null}
     <td className={cn(cellClassName, columns.sent)}>
-      <time
-        dateTime={item.sentAt}
-        title={item.sentAtExact}
-        className="whitespace-nowrap text-muted-foreground"
-      >
-        {item.sentAtLabel}
-      </time>
+      <span className="flex items-center justify-end gap-4">
+        <time
+          dateTime={item.sentAt}
+          title={item.sentAtExact}
+          className="whitespace-nowrap text-muted-foreground"
+        >
+          {item.sentAtLabel}
+        </time>
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground/60 transition duration-200 group-hover:translate-x-0.5 group-hover:text-foreground",
+            isActive && "translate-x-0.5 text-brand-ink"
+          )}
+        />
+      </span>
     </td>
   </tr>
 )
@@ -294,7 +303,7 @@ export const EmailActivityTableSkeleton = ({
             </td>
           ) : null}
           <td className={cn(cellClassName, columns.sent)}>
-            <Skeleton className="ml-auto h-3.5 w-24" />
+            <Skeleton className="mr-8 ml-auto h-3.5 w-24" />
           </td>
         </tr>
       ))}

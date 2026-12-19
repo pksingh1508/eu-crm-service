@@ -77,13 +77,21 @@ const LeadRow = ({
       prefetch={false}
       className={cn(
         gridClassName,
-        "group py-3 outline-none transition-colors duration-150 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-safe:animate-fade-in"
+        "group relative py-3.5 outline-none transition-colors duration-150 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-safe:animate-fade-in",
+        "before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:bg-brand before:transition-transform before:duration-300 before:ease-out-expo hover:before:scale-y-100"
       )}
       // The first rows fade in one after another
       style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <InitialsAvatar name={lead.name} />
+        <InitialsAvatar
+          name={lead.name}
+          className={cn(
+            "size-9",
+            lead.status === "new" &&
+              "border-transparent bg-brand/20 text-brand-ink dark:bg-brand/15"
+          )}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{lead.name}</p>
           <p className="truncate text-xs text-muted-foreground">
@@ -237,9 +245,9 @@ export const TeamLeadsListSkeleton = () => (
     <TeamLeadsListHead />
     <ul className="divide-y">
       {Array.from({ length: 12 }, (_, index) => (
-        <li key={index} className={cn(gridClassName, "py-3")}>
+        <li key={index} className={cn(gridClassName, "py-3.5")}>
           <div className="flex min-w-0 items-center gap-3">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <Skeleton className="size-9 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1">
               <div className="flex h-5 items-center">
                 <Skeleton className="h-3.5 w-36 max-w-full" />
