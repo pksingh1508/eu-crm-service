@@ -1,4 +1,10 @@
-import { formatTimeAgo, formatUtcDateTime } from "@/lib/dates"
+import {
+  DAY_MS,
+  formatTimeAgo,
+  formatUtcDateTime,
+  formatUtcDay,
+  startOfRange
+} from "@/lib/dates"
 import {
   EMAIL_ACTIVITY_RANGES,
   type EmailActivityRange,
@@ -50,6 +56,8 @@ export type EmailActivityItem = {
   sentAt: string
   sentAtLabel: string
   sentAtExact: string
+  // "Today", "Monday 14 December"
+  sentOn: string
   subject: string
   preview: string
   body: string
@@ -74,11 +82,11 @@ const toError = (error: { message: string }) =>
     { cause: error }
   )
 
-// The start of a date range, e.g. 7 days ago; null for all time
-const getRangeStart = (range: EmailActivityRange) => {
+// The start of a date range; null for all time
+export const getRangeStart = (range: EmailActivityRange) => {
   const days = EMAIL_ACTIVITY_RANGES.find((option) => option.value === range)
     ?.days
-  return days ? new Date(Date.now() - days * 86_400_000) : null
+  return days ? startOfRange(days) : null
 }
 
 const toItem = (event: EventRow, sender: Person | null): EmailActivityItem => {
@@ -89,6 +97,7 @@ const toItem = (event: EventRow, sender: Person | null): EmailActivityItem => {
     sentAt: event.created_at,
     sentAtLabel: formatTimeAgo(event.created_at),
     sentAtExact: formatUtcDateTime(event.created_at),
+    sentOn: formatUtcDay(event.created_at),
     subject: event.subject?.trim() || "(No subject)",
     preview: body.replace(/\s+/g, " ").slice(0, PREVIEW_LENGTH),
     body,
@@ -189,6 +198,46 @@ export const getEmailActivityPage = async ({
     senders
   }
 }
+
+// How many emails went out, by everyone or by one person
+export const getEmailActivitySummary = async (member: string) => {
+  const supabase = getSupabaseAdminClient()
+  const now = Date.now()
+  const weekStart = startOfRange(7, now)
+
+  const countEmails = async (from?: Date, to?: Date) => {
+    let builder = supabase
+      .from("lead_events")
+      .select("id", { head: true, count: "exact" })
+      .eq("event_type", "email_sent")
+
+    if (member !== "all") builder = builder.eq("actor_id", member)
+    if (from) builder = builder.gte("created_at", from.toISOString())
+    if (to) builder = builder.lt("created_at", to.toISOString())
+
+    const { count, error } = await builder
+    if (error) throw toError(error)
+    return count ?? 0
+  }
+
+  const [today, week, weekBefore, month, total] = await Promise.all([
+    countEmails(startOfRange(1, now)),
+    countEmails(weekStart),
+    // Up to the same time of day, so the two weeks can be compared
+    countEmails(
+      new Date(weekStart.getTime() - 7 * DAY_MS),
+      new Date(now - 7 * DAY_MS)
+    ),
+    countEmails(startOfRange(30, now)),
+    countEmails()
+  ])
+
+  return { today, week, weekBefore, month, total }
+}
+
+export type EmailActivitySummary = Awaited<
+  ReturnType<typeof getEmailActivitySummary>
+>
 
 // The emails one team member sent, which they can search by the lead's name
 // or email address (the one the email went to).

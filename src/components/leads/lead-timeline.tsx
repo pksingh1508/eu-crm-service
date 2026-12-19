@@ -1,7 +1,11 @@
-import { ChevronRight, CircleDot, Send, UserPlus } from "lucide-react"
+import { ChevronRight, CircleDot, RotateCcw, Send, UserPlus } from "lucide-react"
 
 import RelativeTime from "@/components/ui/relative-time"
-import { getLeadStatusLabel } from "@/lib/leads"
+import {
+  getLeadStatusLabel,
+  hasAppliedAgain,
+  type LeadDates
+} from "@/lib/leads"
 import { cn } from "@/lib/utils"
 
 import LeadCard from "./lead-card"
@@ -101,12 +105,20 @@ const EmailEvent = ({ event }: { event: LeadEvent }) => {
 
 type LeadTimelineProps = {
   events: LeadEvent[]
-  createdAt: string
+  lead: LeadDates
 }
 
-const LeadTimeline = ({ events, createdAt }: LeadTimelineProps) => (
+const LeadTimeline = ({ events, lead }: LeadTimelineProps) => (
   <LeadCard title="Timeline">
     <ol>
+      {/* Not saved as an event, and always the last thing that happened */}
+      {hasAppliedAgain(lead) ? (
+        <TimelineItem
+          icon={<RotateCcw />}
+          title="Filled in the form again"
+          date={lead.updated_at}
+        />
+      ) : null}
       {events.map((event) => {
         const label =
           EVENT_LABELS[event.event_type] ?? event.event_type.replace(/_/g, " ")
@@ -135,7 +147,11 @@ const LeadTimeline = ({ events, createdAt }: LeadTimelineProps) => (
       })}
       {/* New leads have no event of their own, so the list starts from here */}
       {events.some((event) => event.event_type === "created") ? null : (
-        <TimelineItem icon={<UserPlus />} title="Lead came in" date={createdAt} />
+        <TimelineItem
+          icon={<UserPlus />}
+          title="Lead came in"
+          date={lead.created_at}
+        />
       )}
     </ol>
   </LeadCard>

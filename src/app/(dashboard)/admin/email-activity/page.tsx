@@ -13,9 +13,13 @@ import {
   EMAIL_ACTIVITY_PATH,
   parseEmailActivitySearchParams
 } from "@/lib/email-activity"
-import { getEmailActivityPage } from "@/server/email-activity/queries"
+import {
+  getEmailActivityPage,
+  getEmailActivitySummary
+} from "@/server/email-activity/queries"
 
 import EmailActivityHeader from "./ui/email-activity-header"
+import { EmailSummary } from "./ui/email-summary"
 import SenderFilter from "./ui/sender-filter"
 
 const EmailActivityPage = async ({
@@ -25,8 +29,10 @@ const EmailActivityPage = async ({
 }) => {
   const params = parseEmailActivitySearchParams(await searchParams)
   // Errors are shown by error.tsx, with a "Try again" button
-  const { items, total, pageCount, senders } =
-    await getEmailActivityPage(params)
+  const [{ items, total, pageCount, senders }, summary] = await Promise.all([
+    getEmailActivityPage(params),
+    getEmailActivitySummary(params.member)
+  ])
 
   // e.g. an old link to a page past the end, after a new search
   if (params.page > pageCount) {
@@ -41,6 +47,12 @@ const EmailActivityPage = async ({
     >
       <div className="@container space-y-6">
         <EmailActivityHeader />
+        <EmailSummary
+          summary={summary}
+          senderName={
+            senders.find((sender) => sender.id === params.member)?.name ?? null
+          }
+        />
 
         <ListResults
           label="Sent emails"

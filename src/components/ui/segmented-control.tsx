@@ -98,7 +98,8 @@ const SegmentedControl = <T extends string>({
             {option.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums transition-colors duration-200",
+                  // No room for it on phones
+                  "hidden rounded-full px-1.5 @sm:inline text-[11px] leading-[18px] transition-colors duration-200",
                   isActive
                     ? "bg-brand text-brand-foreground"
                     : "bg-foreground/[0.07] text-muted-foreground"

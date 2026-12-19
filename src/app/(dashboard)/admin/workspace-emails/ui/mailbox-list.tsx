@@ -3,7 +3,7 @@ import { Mail, MailPlus } from "lucide-react"
 import EmptyState from "@/components/ui/empty-state"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+import { cn, formatNumber } from "@/lib/utils"
 import type { Mailbox } from "@/server/workspace-emails/queries"
 
 import MailboxActions from "./mailbox-actions"
@@ -17,7 +17,7 @@ const StatusBadge = ({ isActive }: { isActive: boolean }) => (
     className={cn(
       "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
       isActive
-        ? "bg-muted/50 text-muted-foreground"
+        ? "border-success/30 bg-success/5 text-success"
         : "border-destructive/30 bg-destructive/5 text-destructive"
     )}
   >
@@ -25,7 +25,7 @@ const StatusBadge = ({ isActive }: { isActive: boolean }) => (
       aria-hidden="true"
       className={cn(
         "size-1.5 rounded-full",
-        isActive ? "bg-brand" : "bg-destructive"
+        isActive ? "bg-success" : "bg-destructive"
       )}
     />
     {isActive ? "Connected" : "Inactive"}
@@ -46,6 +46,8 @@ const MailboxRow = ({
   index: number
 }) => {
   const usedBy = usedByLabel(mailbox.usedBy)
+  const sentLabel =
+    mailbox.sentTotal === null ? "—" : formatNumber(mailbox.sentTotal)
 
   return (
     <li
@@ -64,7 +66,7 @@ const MailboxRow = ({
       </span>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="truncate text-sm font-medium">
             {mailbox.displayName || mailbox.email}
           </p>
@@ -81,12 +83,25 @@ const MailboxRow = ({
           </p>
         ) : null}
         <p className="mt-1 truncate text-xs text-muted-foreground @3xl:hidden">
-          Used by: {usedBy}
+          {sentLabel} sent · Used by: {usedBy}
+        </p>
+      </div>
+
+      <div className="hidden w-36 shrink-0 @3xl:block">
+        <p className="text-xs text-muted-foreground">Emails sent</p>
+        <p className="truncate text-sm">
+          <span className="font-medium">{sentLabel}</span>
+          {mailbox.sentThisWeek ? (
+            <span className="text-muted-foreground">
+              {" "}
+              · {formatNumber(mailbox.sentThisWeek)} this week
+            </span>
+          ) : null}
         </p>
       </div>
 
       <div
-        className="hidden w-52 shrink-0 @3xl:block"
+        className="hidden w-44 shrink-0 @3xl:block"
         title={mailbox.usedBy.join(", ") || undefined}
       >
         <p className="text-xs text-muted-foreground">Used by</p>
@@ -100,7 +115,7 @@ const MailboxRow = ({
         </p>
       </div>
 
-      <div className="hidden w-32 shrink-0 @3xl:block">
+      <div className="hidden w-24 shrink-0 @3xl:block">
         <p className="text-xs text-muted-foreground">Added</p>
         <RelativeTime date={mailbox.createdAt} className="block text-sm" />
       </div>
@@ -150,11 +165,15 @@ export const MailboxListSkeleton = () => (
               <Skeleton className="h-3 w-32" />
             </div>
           </div>
-          <div className="hidden w-52 shrink-0 space-y-2 @3xl:block">
+          <div className="hidden w-36 shrink-0 space-y-2 @3xl:block">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3.5 w-24" />
+          </div>
+          <div className="hidden w-44 shrink-0 space-y-2 @3xl:block">
             <Skeleton className="h-3 w-14" />
             <Skeleton className="h-3.5 w-32" />
           </div>
-          <div className="hidden w-32 shrink-0 space-y-2 @3xl:block">
+          <div className="hidden w-24 shrink-0 space-y-2 @3xl:block">
             <Skeleton className="h-3 w-12" />
             <Skeleton className="h-3.5 w-20" />
           </div>

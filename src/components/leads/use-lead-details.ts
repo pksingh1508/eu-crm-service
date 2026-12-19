@@ -11,11 +11,12 @@ type Result =
   | { status: "missing" }
   | { status: "failed" }
 
-// Loads a lead's message and history when it's opened
-export const useLeadDetails = (leadId: string | null) => {
+// Loads a lead's message and history when it's opened, and again when the
+// version changes
+export const useLeadDetails = (leadId: string | null, version = 0) => {
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<{ key: string; result: Result }>()
-  const key = `${leadId}:${attempt}`
+  const key = `${leadId}:${version}:${attempt}`
 
   useEffect(() => {
     if (!leadId) return
@@ -24,7 +25,7 @@ export const useLeadDetails = (leadId: string | null) => {
 
     const load = async (): Promise<Result> => {
       const response = await fetch(
-        `/api/admin/leads/${encodeURIComponent(leadId)}`,
+        `/api/workspace/leads/${encodeURIComponent(leadId)}`,
         { signal: controller.signal }
       )
 

@@ -3,6 +3,7 @@ import { ListToolbarSkeleton } from "@/components/list/list-toolbar"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import EmailActivityHeader from "./ui/email-activity-header"
+import { EmailSummarySkeleton } from "./ui/email-summary"
 
 // Shown right away when opening Email activity, while the first page loads.
 // Later searches and page changes keep the current rows on screen instead.
@@ -12,6 +13,7 @@ const EmailActivityLoading = () => (
     <p role="status" className="sr-only">
       Loading email activity…
     </p>
+    <EmailSummarySkeleton />
 
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <ListToolbarSkeleton hasSelect />

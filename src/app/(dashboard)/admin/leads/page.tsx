@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation"
 
+import LeadsFilters from "@/components/leads/leads-filters"
+import LeadsTable from "@/components/leads/leads-table"
 import StatusFilter from "@/components/leads/status-filter"
 import ListPagination from "@/components/list/list-pagination"
 import ListResults from "@/components/list/list-results"
@@ -7,15 +9,16 @@ import ListSearch from "@/components/list/list-search"
 import { UrlStateProvider } from "@/components/list/url-state"
 import {
   buildLeadsHref,
-  LEADS_DEFAULTS,
+  ADMIN_LEADS_DEFAULTS,
+  buildLeadsExportHref,
   LEADS_PATH,
-  parseLeadsSearchParams
+  parseAdminLeadsSearchParams
 } from "@/lib/leads"
 import { firstValue, type RawSearchParams } from "@/lib/list-params"
 import { getLeadsPage } from "@/server/leads/queries"
 
+import ExportButton from "./ui/export-button"
 import LeadsHeader from "./ui/leads-header"
-import LeadsTable from "./ui/leads-table"
 
 const AdminLeadsPage = async ({
   searchParams
@@ -23,9 +26,10 @@ const AdminLeadsPage = async ({
   searchParams: Promise<RawSearchParams>
 }) => {
   const rawParams = await searchParams
-  const params = parseLeadsSearchParams(rawParams)
+  const params = parseAdminLeadsSearchParams(rawParams)
   // Errors are shown by error.tsx, with a "Try again" button
-  const { leads, total, pageCount, statusCounts } = await getLeadsPage(params)
+  const { leads, total, pageCount, statusCounts, senders } =
+    await getLeadsPage(params)
 
   // e.g. an old link to a page past the end, after a new search
   if (params.page > pageCount) {
@@ -36,10 +40,14 @@ const AdminLeadsPage = async ({
     <UrlStateProvider
       pathname={LEADS_PATH}
       params={params}
-      defaults={LEADS_DEFAULTS}
+      defaults={ADMIN_LEADS_DEFAULTS}
     >
       <div className="@container space-y-6">
-        <LeadsHeader />
+        <LeadsHeader>
+          {total > 0 ? (
+            <ExportButton href={buildLeadsExportHref(params)} total={total} />
+          ) : null}
+        </LeadsHeader>
 
         <ListResults
           label="Leads"
@@ -51,15 +59,22 @@ const AdminLeadsPage = async ({
                 className="@3xl:max-w-sm"
               />
               <StatusFilter counts={statusCounts} />
+              <LeadsFilters senders={senders} />
             </>
           }
         >
           <LeadsTable
+            scope="all"
             leads={leads}
             resultKey={buildLeadsHref(params)}
             statusCounts={statusCounts}
             showStatusGroups={params.status === "all"}
-            hasFilters={params.query !== "" || params.status !== "all"}
+            hasFilters={
+              params.query !== "" ||
+              params.status !== "all" ||
+              params.range !== "all" ||
+              params.sender !== "all"
+            }
             openLeadId={firstValue(rawParams.lead)}
           />
           {total > 0 ? (

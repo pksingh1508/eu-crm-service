@@ -6,6 +6,7 @@ import { LogOut } from "lucide-react"
 import { toast } from "sonner"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { logoutAction } from "@/server/auth/actions"
 import { useAuthStore, type UserRole } from "@/stores/auth-store"
@@ -46,38 +47,35 @@ const AccountCard = () => {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
-      <div className="flex items-center gap-3 p-3">
-        <Avatar className="size-9">
-          <AvatarFallback className="bg-brand text-xs font-semibold text-brand-foreground">
-            {user?.email ? getInitials(user.email) : "?"}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p
-            className="truncate text-sm font-medium"
-            title={user?.email ?? undefined}
-          >
-            {user?.email ?? "Guest"}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {role ? ROLE_LABELS[role] : "Not signed in"}
-          </p>
-        </div>
+    <div className="flex items-center gap-2.5 rounded-lg py-1.5 pl-2">
+      <Avatar className="size-8">
+        <AvatarFallback className="bg-brand text-[11px] font-semibold text-brand-foreground">
+          {user?.email ? getInitials(user.email) : "?"}
+        </AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1 leading-tight">
+        <p
+          className="truncate text-[13px] font-medium"
+          title={user?.email ?? undefined}
+        >
+          {user?.email ?? "Guest"}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {role ? ROLE_LABELS[role] : "Not signed in"}
+        </p>
       </div>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={handleLogout}
         disabled={isLoggingOut}
-        className="flex h-9 w-full items-center gap-2.5 border-t px-3.5 text-xs font-medium text-muted-foreground outline-none transition-colors duration-200 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
+        title="Log out"
+        aria-label={isLoggingOut ? "Logging out" : "Log out"}
+        className="shrink-0 text-muted-foreground hover:text-foreground"
       >
-        {isLoggingOut ? (
-          <Spinner className="size-3.5" />
-        ) : (
-          <LogOut aria-hidden="true" className="size-3.5" />
-        )}
-        {isLoggingOut ? "Logging out…" : "Log out"}
-      </button>
+        {isLoggingOut ? <Spinner /> : <LogOut />}
+      </Button>
     </div>
   )
 }

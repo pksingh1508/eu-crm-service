@@ -40,7 +40,7 @@ export const EMAIL_ACTIVITY_DEFAULTS: EmailActivitySearchParams = {
   pageSize: DEFAULT_PAGE_SIZE
 }
 
-const UUID_PATTERN =
+export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const parseEmailActivitySearchParams = (

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation"
 
+import { AppliedAgain } from "@/components/leads/applied-again"
 import LeadCard from "@/components/leads/lead-card"
 import LeadContact from "@/components/leads/lead-contact"
 import LeadSource from "@/components/leads/lead-source"
-import LeadStatusBadge from "@/components/leads/lead-status-badge"
+import { LeadState } from "@/components/leads/lead-state"
 import LeadTimeline from "@/components/leads/lead-timeline"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
@@ -12,7 +13,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server"
 import { getLead, getLeadEvents } from "@/server/leads/details"
 
 import BackToLeads from "./ui/back-to-leads"
-import EmailComposer from "./ui/email-composer"
+import LeadEmailComposer from "./ui/lead-email-composer"
 import SendEmailButton from "./ui/send-email-button"
 
 const getLeadsReturnHref = (returnTo?: string) => {
@@ -120,10 +121,11 @@ const LeadDetailPage = async ({
               {lead.name}
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <LeadStatusBadge status={lead.status} />
+              <LeadState status={lead.status} waitingSince={lead.updated_at} />
               <span>
-                Updated <RelativeTime date={lead.updated_at} />
+                Added <RelativeTime date={lead.created_at} />
               </span>
+              <AppliedAgain lead={lead} />
             </div>
           </div>
         </div>
@@ -167,12 +169,12 @@ const LeadDetailPage = async ({
               </p>
             </LeadCard>
           ) : null}
-          <LeadTimeline events={events} createdAt={lead.created_at} />
+          <LeadTimeline events={events} lead={lead} />
         </div>
         <LeadSource source={lead.source} className="@4xl:hidden" />
       </div>
 
-      <EmailComposer
+      <LeadEmailComposer
         lead={{ id: lead.id, name: lead.name, email: lead.email }}
         workspaceEmailId={workspaceEmailId}
         templates={templates}

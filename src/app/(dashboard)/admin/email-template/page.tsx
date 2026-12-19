@@ -1,5 +1,4 @@
 import EmailTemplateManager from "./ui/email-template-manager";
-import EmailTemplatesHeader from "./ui/email-templates-header";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const EmailTemplateAdminPage = async () => {
@@ -27,8 +26,7 @@ const EmailTemplateAdminPage = async () => {
     })) ?? [];
 
   return (
-    <div className="@container space-y-6">
-      <EmailTemplatesHeader />
+    <div className="@container">
       <EmailTemplateManager initialTemplates={templates} />
     </div>
   );

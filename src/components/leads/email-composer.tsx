@@ -26,22 +26,29 @@ import {
   SelectValue
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/ui-store";
 import { useAuthStore } from "@/stores/auth-store";
 
-type LeadInfo = {
+export type ComposerLead = {
   id: string;
   name: string;
   email: string | null;
 };
 
+export type ComposerMailbox = { id: string; label: string };
+
 type EmailComposerProps = {
-  lead: LeadInfo;
-  workspaceEmailId: string | null;
-  templates: EmailTemplateSummary[];
+  open: boolean;
+  onClose: () => void;
+  onSent?: () => void;
+  lead: ComposerLead;
+  // The mailbox it's sent from
+  mailboxId: string | null;
+  // With these, the mailbox can be changed. `mailboxId` is picked at first.
+  mailboxes?: ComposerMailbox[];
+  templates: ComposerTemplate[];
 };
 
-type EmailTemplateSummary = {
+export type ComposerTemplate = {
   id: string;
   name: string;
   subject: string;
@@ -83,14 +90,18 @@ const plainTextToHtml = (text: string) =>
     .join("");
 
 const EmailComposer = ({
+  open: isOpen,
+  onClose,
+  onSent,
   lead,
-  workspaceEmailId,
+  mailboxId,
+  mailboxes,
   templates
 }: EmailComposerProps) => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const { isEmailComposerOpen, activeLeadId, closeEmailComposer } =
-    useUiStore();
+  const [pickedMailboxId, setPickedMailboxId] = useState<string | null>(null);
+  const workspaceEmailId = pickedMailboxId ?? mailboxId;
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     null
@@ -102,10 +113,9 @@ const EmailComposer = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isOpen = isEmailComposerOpen && activeLeadId === lead.id;
-
   useEffect(() => {
     if (!isOpen) {
+      setPickedMailboxId(null);
       setSelectedTemplateId(null);
       setSubject("");
       setTextBody("");
@@ -149,7 +159,9 @@ const EmailComposer = ({
   const handleSend = async () => {
     if (!workspaceEmailId) {
       setError(
-        "No workspace mailbox is assigned to you. Contact an administrator."
+        mailboxes
+          ? "Choose the mailbox to send from."
+          : "No workspace mailbox is assigned to you. Contact an administrator."
       );
       return;
     }
@@ -194,10 +206,9 @@ const EmailComposer = ({
 
       setFeedback("Email sent successfully.");
       toast.success("Email sent successfully.");
+      onSent?.();
       router.refresh();
-      setTimeout(() => {
-        closeEmailComposer();
-      }, 800);
+      setTimeout(onClose, 800);
     } catch (err) {
       console.error("[email-composer] send failed", err);
       setError(
@@ -214,7 +225,12 @@ const EmailComposer = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={closeEmailComposer}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
       <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0 max-sm:h-dvh sm:rounded-xl">
         <div className="flex min-h-0 flex-col sm:max-h-[calc(100dvh-4rem)]">
           <DialogHeader className="space-y-1.5 border-b px-6 py-5 pr-12 text-left">
@@ -222,12 +238,42 @@ const EmailComposer = ({
               Email {lead.name || lead.email}
             </DialogTitle>
             <DialogDescription className="break-words">
-              To {lead.email ?? "no email address"}, sent from your workspace
-              mailbox.
+              To {lead.email ?? "no email address"}
+              {mailboxes ? null : ", sent from your workspace mailbox"}.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            {mailboxes ? (
+              <div className="grid gap-2">
+                <label htmlFor="mailbox" className="text-sm font-medium">
+                  Send from
+                </label>
+                <Select
+                  value={workspaceEmailId ?? ""}
+                  onValueChange={setPickedMailboxId}
+                  disabled={mailboxes.length === 0}
+                >
+                  <SelectTrigger id="mailbox" className={fieldClassName}>
+                    <SelectValue
+                      placeholder={
+                        mailboxes.length === 0
+                          ? "Connect a mailbox first"
+                          : "Choose a mailbox"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mailboxes.map((mailbox) => (
+                      <SelectItem key={mailbox.id} value={mailbox.id}>
+                        {mailbox.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+
             <div className="grid gap-2">
               <label htmlFor="template" className="text-sm font-medium">
                 Template
@@ -304,7 +350,7 @@ const EmailComposer = ({
             <Button
               variant="ghost"
               type="button"
-              onClick={closeEmailComposer}
+              onClick={onClose}
               disabled={isSending}
               className="w-full sm:w-auto"
             >

@@ -1,12 +1,16 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
+
 import { cn } from "@/lib/utils"
 
 import { listToolbarClassName } from "./list-toolbar"
 import { useUrlState } from "./url-state"
 
-// The card around a list, with its search and filters on top. While the next rows load, the current ones dim and
-// a thin bar runs along the top of them (only if it takes more than a moment).
+// The card around a list, with its search and filters on top. They stay in view
+// while scrolling when there's room. While the next rows load, the current ones
+// dim and a thin bar runs along the top of them (only if it takes more than a
+// moment).
 const ListResults = ({
   label,
   toolbar,
@@ -17,16 +21,40 @@ const ListResults = ({
   children: React.ReactNode
 }) => {
   const { isPending, resultsRef } = useUrlState()
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  // The column names stick right below the toolbar (stickyHeadClassName)
+  const [toolbarHeight, setToolbarHeight] = useState(0)
+
+  useEffect(() => {
+    const element = toolbarRef.current
+    if (!element) return
+
+    const observer = new ResizeObserver(() =>
+      setToolbarHeight(element.offsetHeight)
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <section
       ref={resultsRef}
       aria-label={label}
       aria-busy={isPending}
-      className="scroll-mt-18 overflow-hidden md:scroll-mt-4 rounded-xl border bg-card text-card-foreground shadow-xs"
+      style={{ "--toolbar-height": `${toolbarHeight}px` } as React.CSSProperties}
+      // "clip" rather than "hidden", which would stop the sticky parts
+      className="scroll-mt-18 overflow-clip md:scroll-mt-4 rounded-xl border bg-card text-card-foreground shadow-xs"
     >
       {toolbar ? (
-        <div className={listToolbarClassName}>{toolbar}</div>
+        <div
+          ref={toolbarRef}
+          className={cn(
+            listToolbarClassName,
+            "bg-card md:@3xl:sticky md:@3xl:top-0 md:@3xl:z-20"
+          )}
+        >
+          {toolbar}
+        </div>
       ) : null}
       <div className="relative">
         <div

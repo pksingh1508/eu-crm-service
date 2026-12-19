@@ -3,12 +3,12 @@ import { Mail } from "lucide-react"
 
 import {
   DashboardPanel,
-  panelRowClassName,
   panelRowHoverClassName
 } from "@/components/dashboard/dashboard-panel"
 import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { DashboardRange } from "@/lib/dashboard"
 import {
   buildEmailActivityHref,
   EMAIL_ACTIVITY_DEFAULTS
@@ -19,46 +19,36 @@ import {
   type SenderActivity
 } from "@/server/admin-dashboard/queries"
 
-const panel = {
-  title: "Team activity",
-  description: "Emails sent in the last 7 days",
-  href: "/admin/email-activity"
-}
+const rowClassName = "flex items-center gap-3 px-5 py-3"
 
-type SenderRowContentProps = {
+const SenderRowContent = ({
+  sender,
+  share,
+  index
+}: {
   sender: SenderActivity
   // The bar's width, from 0 to 1
   share: number
   index: number
-}
-
-const SenderRowContent = ({ sender, share, index }: SenderRowContentProps) => (
+}) => (
   <>
     <InitialsAvatar name={sender.name} />
     <div className="min-w-0 flex-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="truncate text-sm font-medium">{sender.name}</p>
-        <p
-          className={cn(
-            "shrink-0 text-sm font-semibold tabular-nums",
-            sender.count === 0 && "font-normal text-muted-foreground"
-          )}
-        >
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <p className="truncate font-medium">{sender.name}</p>
+        <p className="shrink-0 font-semibold">
           {formatNumber(sender.count)}
           <span className="sr-only">
             {sender.count === 1 ? " email" : " emails"}
           </span>
         </p>
       </div>
-      <p className="truncate text-xs text-muted-foreground">
-        {sender.email ?? "No email"}
-      </p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
         <div
           className="h-full origin-left rounded-full bg-brand motion-safe:animate-grow-x"
           style={{
             width: `${share * 100}%`,
-            animationDelay: `${300 + index * 60}ms`
+            animationDelay: `${200 + index * 60}ms`
           }}
         />
       </div>
@@ -66,32 +56,60 @@ const SenderRowContent = ({ sender, share, index }: SenderRowContentProps) => (
   </>
 )
 
+type TeamActivityProps = {
+  // Everyone who sent something, with the most emails first
+  senders: SenderActivity[]
+  quietMembers: number
+  teamSize: number
+  range: DashboardRange
+  days: number
+  className?: string
+}
+
+const getFooter = (hidden: number, quiet: number) =>
+  [
+    hidden > 0 ? `${formatNumber(hidden)} more sent emails` : null,
+    quiet > 0
+      ? `${formatNumber(quiet)} team ${
+          quiet === 1 ? "member" : "members"
+        } sent none`
+      : null
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
 export const TeamActivity = ({
   senders,
+  quietMembers,
+  teamSize,
+  range,
+  days,
   className
-}: {
-  // Sorted, with the most emails first
-  senders: SenderActivity[]
-  className?: string
-}) => {
+}: TeamActivityProps) => {
   const topCount = Math.max(1, senders[0]?.count ?? 0)
-  const hiddenCount = senders.length - TEAM_ACTIVITY_LIMIT
+  const footer = getFooter(senders.length - TEAM_ACTIVITY_LIMIT, quietMembers)
 
   return (
-    <DashboardPanel {...panel} className={className}>
-      <div
-        className="flex flex-1 flex-col motion-safe:animate-fade-in-up"
-        style={{ animationDelay: "180ms" }}
-      >
-        {senders.length === 0 ? (
-          <EmptyState
-            className="flex-1"
-            icon={Mail}
-            title="No team members yet"
-            description="Add people on the Team page to see their emails here."
-          />
-        ) : (
-          <ul className="divide-y">
+    <DashboardPanel
+      title="Team activity"
+      description={`Emails sent, last ${days} days`}
+      href={buildEmailActivityHref({ ...EMAIL_ACTIVITY_DEFAULTS, range })}
+      className={className}
+    >
+      {senders.length === 0 ? (
+        <EmptyState
+          className="flex-1"
+          icon={Mail}
+          title={teamSize > 0 ? "No emails sent yet" : "No team members yet"}
+          description={
+            teamSize > 0
+              ? "Nobody emailed a lead in this period."
+              : "Add people on the Team page to see their emails here."
+          }
+        />
+      ) : (
+        <>
+          <ul className="flex flex-1 flex-col divide-y">
             {senders.slice(0, TEAM_ACTIVITY_LIMIT).map((sender, index) => {
               const content = (
                 <SenderRowContent
@@ -109,46 +127,51 @@ export const TeamActivity = ({
                       href={buildEmailActivityHref({
                         ...EMAIL_ACTIVITY_DEFAULTS,
                         member: sender.id,
-                        range: "7d"
+                        range
                       })}
-                      className={cn(panelRowClassName, panelRowHoverClassName)}
+                      className={cn(
+                        rowClassName,
+                        panelRowHoverClassName,
+                        "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      )}
                     >
                       {content}
                     </Link>
                   ) : (
-                    <div className={panelRowClassName}>{content}</div>
+                    <div className={rowClassName}>{content}</div>
                   )}
                 </li>
               )
             })}
           </ul>
-        )}
-        {hiddenCount > 0 ? (
-          <p className="mt-auto border-t px-5 py-3 text-xs text-muted-foreground">
-            And {formatNumber(hiddenCount)} more{" "}
-            {hiddenCount === 1 ? "person" : "people"}
-          </p>
-        ) : null}
-      </div>
+          {footer ? (
+            <p className="border-t px-5 py-3 text-xs text-muted-foreground">
+              {footer}
+            </p>
+          ) : null}
+        </>
+      )}
     </DashboardPanel>
   )
 }
 
 export const TeamActivitySkeleton = ({ className }: { className?: string }) => (
-  <DashboardPanel {...panel} className={className}>
+  <DashboardPanel
+    title="Team activity"
+    description="Emails sent"
+    href="/admin/email-activity"
+    className={className}
+  >
     <ul className="divide-y">
-      {Array.from({ length: 4 }, (_, index) => (
-        <li key={index} className={panelRowClassName}>
+      {Array.from({ length: TEAM_ACTIVITY_LIMIT }, (_, index) => (
+        <li key={index} className={rowClassName}>
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
             <div className="flex h-5 items-center justify-between gap-3">
               <Skeleton className="h-3.5 w-28" />
               <Skeleton className="h-3.5 w-6" />
             </div>
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-3 w-40" />
-            </div>
-            <Skeleton className="mt-2 h-1.5 w-full rounded-full" />
+            <Skeleton className="mt-1.5 h-1 w-full rounded-full" />
           </div>
         </li>
       ))}

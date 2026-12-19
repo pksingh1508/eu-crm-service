@@ -5,8 +5,11 @@ import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
-const CopyButton = ({ value, label }: { value: string; label: string }) => {
+type CopyButtonProps = { value: string; label: string; className?: string }
+
+const CopyButton = ({ value, label, className }: CopyButtonProps) => {
   const [isCopied, setIsCopied] = useState(false)
 
   useEffect(() => {
@@ -32,7 +35,10 @@ const CopyButton = ({ value, label }: { value: string; label: string }) => {
       title={label}
       aria-label={isCopied ? "Copied" : label}
       onClick={copy}
-      className="shrink-0 text-muted-foreground hover:text-foreground"
+      className={cn(
+        "shrink-0 text-muted-foreground hover:text-foreground",
+        className
+      )}
     >
       {isCopied ? (
         <Check className="text-brand-ink motion-safe:animate-digit-in" />

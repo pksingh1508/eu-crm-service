@@ -1,33 +1,44 @@
-import { ChevronRight, Inbox, SearchX } from "lucide-react"
+import { Inbox, SearchX } from "lucide-react"
 import { Fragment } from "react"
 
-import LeadAvatar from "@/components/leads/lead-avatar"
-import LeadStatusBadge from "@/components/leads/lead-status-badge"
 import ClearFiltersButton from "@/components/list/clear-filters-button"
+import { stickyHeadClassName } from "@/components/list/list-toolbar"
 import EmptyState from "@/components/ui/empty-state"
+import InitialsAvatar from "@/components/ui/initials-avatar"
 import RelativeTime from "@/components/ui/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getLeadStatusLabel, type LeadStatusFilter } from "@/lib/leads"
 import { cn, formatNumber } from "@/lib/utils"
 import type { LeadListItem } from "@/server/leads/queries"
 
+import { AppliedAgain } from "./applied-again"
 import { LeadPanelProvider, LeadPanelRow } from "./lead-panel"
+import LeadRowActions from "./lead-row-actions"
+import { LeadState } from "./lead-state"
+
+// "all" for administrators, "own" for a team member: the new leads and the
+// ones they emailed themselves
+type Scope = "all" | "own"
 
 // On narrow screens only the Lead column shows, with the status and date
 // inside it; the other columns appear as the content area gets wider.
 const columns = {
+  about: "hidden @5xl:table-cell",
   phone: "hidden @3xl:table-cell",
   status: "hidden @2xl:table-cell",
-  sentBy: "hidden @5xl:table-cell",
   added: "hidden text-right @2xl:table-cell"
 }
 
 const headCellClassName =
   "h-10 whitespace-nowrap px-5 text-left align-middle text-xs font-medium text-muted-foreground"
 const cellClassName = "px-5 py-3 align-middle"
-// The Lead column takes whatever width is left; long names and emails are cut
-// off with "…" instead of stretching the table
-const leadCellClassName = cn(cellClassName, "w-full max-w-0")
+// The widest column takes whatever is left; long texts are cut off with "…"
+// instead of stretching the table
+const leadCellClassName = cn(
+  cellClassName,
+  "w-full max-w-0 @5xl:w-64 @5xl:min-w-64 @5xl:max-w-64"
+)
+const aboutCellClassName = cn(cellClassName, columns.about, "w-full max-w-0")
 
 type StatusGroup = "new" | "email-send" | "other"
 
@@ -41,10 +52,13 @@ const groupLabels: Record<StatusGroup, string> = {
 }
 
 const LeadsTableHead = () => (
-  <thead className="hidden border-b bg-muted/40 @2xl:table-header-group">
+  <thead className={cn("hidden @2xl:table-header-group", stickyHeadClassName)}>
     <tr>
       <th scope="col" className={headCellClassName}>
         Lead
+      </th>
+      <th scope="col" className={cn(headCellClassName, columns.about)}>
+        Company and message
       </th>
       <th scope="col" className={cn(headCellClassName, columns.phone)}>
         Phone
@@ -52,10 +66,7 @@ const LeadsTableHead = () => (
       <th scope="col" className={cn(headCellClassName, columns.status)}>
         Status
       </th>
-      <th scope="col" className={cn(headCellClassName, columns.sentBy)}>
-        Sent by
-      </th>
-      <th scope="col" className={cn(headCellClassName, columns.added, "pr-13")}>
+      <th scope="col" className={cn(headCellClassName, columns.added)}>
         Added
       </th>
     </tr>
@@ -70,14 +81,43 @@ const StatusGroupRow = ({ label, count }: { label: string; count: number }) => (
       className="px-5 py-2 text-left text-xs font-medium text-muted-foreground"
     >
       {label}{" "}
-      <span className="tabular-nums text-muted-foreground/70">
+      <span className="text-muted-foreground/70">
         · {formatNumber(count)}
       </span>
     </th>
   </tr>
 )
 
-const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
+// Below the status: that the lead applied again, or who sent the email (when, if
+// it's always the viewer)
+const StatusDetail = ({ lead, scope }: { lead: LeadListItem; scope: Scope }) => {
+  if (lead.status === "new") {
+    return <AppliedAgain lead={lead} className="pl-4" />
+  }
+
+  const detail =
+    scope === "own" ? (
+      <RelativeTime date={lead.updated_at} />
+    ) : lead.send_by ? (
+      `by ${lead.send_by}`
+    ) : null
+
+  return detail ? (
+    <p className="max-w-40 truncate pl-4 text-xs text-muted-foreground">
+      {detail}
+    </p>
+  ) : null
+}
+
+const LeadRow = ({
+  lead,
+  index,
+  scope
+}: {
+  lead: LeadListItem
+  index: number
+  scope: Scope
+}) => (
   <LeadPanelRow
     leadId={lead.id}
     className="border-b transition-colors duration-150 last:border-b-0 hover:bg-muted/40 motion-safe:animate-fade-in"
@@ -86,7 +126,7 @@ const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
   >
     <td className={leadCellClassName}>
       <div className="flex items-center gap-3">
-        <LeadAvatar name={lead.name} status={lead.status} />
+        <InitialsAvatar name={lead.name} className="size-9" />
         <div className="min-w-0 flex-1">
           <button
             type="button"
@@ -101,62 +141,95 @@ const LeadRow = ({ lead, index }: { lead: LeadListItem; index: number }) => (
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 @2xl:hidden">
-          <LeadStatusBadge status={lead.status} />
-          <RelativeTime
-            date={lead.created_at}
-            className="text-xs text-muted-foreground"
+          <LeadState
+            status={lead.status}
+            waitingSince={lead.updated_at}
+            className="text-xs"
+          />
+          <AppliedAgain
+            lead={lead}
+            fallback={
+              <RelativeTime
+                date={lead.created_at}
+                className="text-xs text-muted-foreground"
+              />
+            }
           />
         </div>
       </div>
+    </td>
+    <td className={aboutCellClassName}>
+      {lead.company ? (
+        <p className="truncate text-foreground/90">{lead.company}</p>
+      ) : null}
+      <p
+        className={cn(
+          "truncate text-muted-foreground",
+          lead.company && "text-xs"
+        )}
+      >
+        {lead.message ?? (lead.company ? "No message" : "—")}
+      </p>
     </td>
     <td
       className={cn(
         cellClassName,
         columns.phone,
-        "whitespace-nowrap tabular-nums text-foreground/80"
+        "whitespace-nowrap text-foreground/80"
       )}
     >
       {lead.phone ?? "—"}
     </td>
     <td className={cn(cellClassName, columns.status)}>
-      <LeadStatusBadge status={lead.status} />
+      <LeadState status={lead.status} waitingSince={lead.updated_at} />
+      <StatusDetail lead={lead} scope={scope} />
     </td>
-    <td className={cn(cellClassName, columns.sentBy)}>
-      <span className="block max-w-48 truncate text-foreground/80">
-        {lead.send_by ?? "—"}
-      </span>
-    </td>
-    <td className={cn(cellClassName, columns.added)}>
-      <span className="flex items-center justify-end gap-4">
-        <RelativeTime date={lead.created_at} className="text-muted-foreground" />
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground/60 transition duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
-        />
-      </span>
+    <td className={cn(cellClassName, columns.added, "relative")}>
+      <RelativeTime
+        date={lead.created_at}
+        // Makes room for the buttons
+        className="inline-block min-w-26 text-muted-foreground transition-opacity duration-150 pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0"
+      />
+      <LeadRowActions
+        lead={{
+          id: lead.id,
+          name: lead.name,
+          email: lead.email,
+          phone: lead.phone,
+          status: lead.status
+        }}
+        className="absolute inset-y-0 right-3 hidden items-center justify-end opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:flex"
+      />
     </td>
   </LeadPanelRow>
 )
 
 type LeadsTableProps = {
+  scope: Scope
   leads: LeadListItem[]
   // Changes with every new result, so the rows fade in again
   resultKey: string
   statusCounts: Record<LeadStatusFilter, number>
   showStatusGroups: boolean
   hasFilters: boolean
+  // Instead of "No leads match your filters", when that says too little
+  emptyState?: React.ReactNode
   // Opened right away, from a link such as /admin/leads?lead=…
   openLeadId?: string
 }
 
 const LeadsTableContent = ({
+  scope,
   leads,
   resultKey,
   statusCounts,
   showStatusGroups,
-  hasFilters
+  hasFilters,
+  emptyState
 }: Omit<LeadsTableProps, "openLeadId">) => {
   if (leads.length === 0) {
+    if (emptyState) return emptyState
+
     return hasFilters ? (
       <EmptyState
         icon={SearchX}
@@ -199,7 +272,7 @@ const LeadsTableContent = ({
                   count={groupCounts[group]}
                 />
               ) : null}
-              <LeadRow lead={lead} index={index} />
+              <LeadRow lead={lead} index={index} scope={scope} />
             </Fragment>
           )
         })}
@@ -239,17 +312,17 @@ export const LeadsTableSkeleton = () => (
               </div>
             </div>
           </td>
+          <td className={aboutCellClassName}>
+            <Skeleton className="h-3.5 w-3/4" />
+          </td>
           <td className={cn(cellClassName, columns.phone)}>
-            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-28" />
           </td>
           <td className={cn(cellClassName, columns.status)}>
-            <Skeleton className="h-5.5 w-16 rounded-full" />
-          </td>
-          <td className={cn(cellClassName, columns.sentBy)}>
-            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-3.5 w-28" />
           </td>
           <td className={cn(cellClassName, columns.added)}>
-            <Skeleton className="ml-auto mr-8 h-3.5 w-20" />
+            <Skeleton className="ml-auto h-3.5 w-24" />
           </td>
         </tr>
       ))}

@@ -30,7 +30,7 @@ const getPageItems = (page: number, pageCount: number) => {
 }
 
 const pageButtonClassName =
-  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm tabular-nums outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring"
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring"
 
 type PageLinkProps = {
   href: string
@@ -113,12 +113,12 @@ const ListPagination = ({
     <div className="flex flex-col gap-3 border-t px-5 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
       <p className="text-sm text-muted-foreground" aria-live="polite">
         Showing{" "}
-        <span className="font-medium tabular-nums text-foreground">
+        <span className="font-medium text-foreground">
           {formatNumber(firstRow + 1)}–
           {formatNumber(Math.min(total, firstRow + committedParams.pageSize))}
         </span>{" "}
         of{" "}
-        <span className="font-medium tabular-nums text-foreground">
+        <span className="font-medium text-foreground">
           {formatNumber(total)}
         </span>
       </p>
@@ -157,7 +157,7 @@ const ListPagination = ({
           <PageLink label="Previous page" {...linkTo(page - 1)}>
             <ChevronLeft className="size-4" />
           </PageLink>
-          <span className="px-2 text-sm tabular-nums text-muted-foreground @2xl:hidden">
+          <span className="px-2 text-sm text-muted-foreground @2xl:hidden">
             {formatNumber(page)} / {formatNumber(pageCount)}
           </span>
           <div className="hidden items-center gap-1 @2xl:flex">

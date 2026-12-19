@@ -1,9 +1,10 @@
 "use client"
 
 import { ChevronRight, MailX, SearchX } from "lucide-react"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 
 import ClearFiltersButton from "@/components/list/clear-filters-button"
+import { stickyHeadClassName } from "@/components/list/list-toolbar"
 import EmptyState from "@/components/ui/empty-state"
 import InitialsAvatar from "@/components/ui/initials-avatar"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -42,7 +43,7 @@ export const EmailActivityTableHead = ({
 }: {
   scope?: EmailActivityScope
 }) => (
-  <thead className="hidden border-b bg-muted/40 @2xl:table-header-group">
+  <thead className={cn("hidden @2xl:table-header-group", stickyHeadClassName)}>
     <tr>
       <th scope="col" className={cn(headCellClassName, columns.lead)}>
         Lead
@@ -207,17 +208,29 @@ const EmailActivityTable = ({
         <EmailActivityTableHead scope={scope} />
         <tbody key={resultKey}>
           {items.map((item, index) => (
-            <EmailRow
-              key={item.id}
-              item={item}
-              index={index}
-              showSender={scope === "all"}
-              isActive={isOpen && item.id === activeId}
-              onOpen={() => {
-                setActiveId(item.id)
-                setIsOpen(true)
-              }}
-            />
+            <Fragment key={item.id}>
+              {scope === "all" && item.sentOn !== items[index - 1]?.sentOn ? (
+                <tr className="border-b bg-muted/30">
+                  <th
+                    colSpan={4}
+                    scope="colgroup"
+                    className="px-5 py-2 text-left text-xs font-medium text-muted-foreground"
+                  >
+                    {item.sentOn}
+                  </th>
+                </tr>
+              ) : null}
+              <EmailRow
+                item={item}
+                index={index}
+                showSender={scope === "all"}
+                isActive={isOpen && item.id === activeId}
+                onOpen={() => {
+                  setActiveId(item.id)
+                  setIsOpen(true)
+                }}
+              />
+            </Fragment>
           ))}
         </tbody>
       </table>

@@ -1,191 +1,171 @@
+import type { DashboardRange } from "@/lib/dashboard"
 import { getSupabaseAdminClient } from "@/lib/supabase/admin"
+import {
+  countLateLeads,
+  countNewLeads,
+  getLatestLeads
+} from "@/server/leads/queries"
+import {
+  countHours,
+  createBuckets,
+  getFirstName,
+  getPeriod,
+  median,
+  timeOf
+} from "@/server/lib/dashboard"
+import { fetchAll, PAGE_SIZE } from "@/server/lib/fetch-all"
 
-const DAY_MS = 86_400_000
-
-export const CHART_DAYS = 14
-export const RECENT_LEADS_LIMIT = 8
-export const TEAM_ACTIVITY_LIMIT = 8
-
-export type DayCount = {
-  // "2026-12-19", a UTC day like every other date in the app
-  day: string
-  count: number
-}
+export const RECENT_LEADS_LIMIT = 6
+export const TEAM_ACTIVITY_LIMIT = 5
 
 export type SenderActivity = {
-  // Null when the email has no sender on record
+  // Null for emails without a (current) user on record
   id: string | null
   name: string
-  email: string | null
   count: number
 }
 
-export type RecentLead = {
-  id: string
-  name: string
-  email: string | null
-  status: string
+type LeadRow = { id: string; created_at: string }
+type EmailRow = {
+  actor_id: string | null
+  lead_id: string | null
   created_at: string
 }
 
-type ProfileRow = {
-  id: string
-  full_name: string | null
-  email: string | null
-  role: string | null
-}
-
-type Page<Row> = {
-  data: Row[] | null
-  count: number | null
-  error: { message: string } | null
-}
-
-// Supabase returns a limited number of rows per request (1,000 by default).
-// This asks again until it has them all, so busy weeks aren't cut short.
-const fetchAll = async <Row>(
-  fetchFrom: (offset: number) => PromiseLike<Page<Row>>
+// How quickly a group of leads got a first email, judged at one moment. The
+// period before is judged at its own end, so it has no head start.
+const getResponse = (
+  leads: LeadRow[],
+  firstEmails: Map<string, number>,
+  judgedAt: number
 ) => {
-  const rows: Row[] = []
+  const waits = leads.flatMap((lead) => {
+    const emailedAt = firstEmails.get(lead.id)
+    return emailedAt !== undefined && emailedAt <= judgedAt
+      ? [Math.max(0, emailedAt - timeOf(lead))]
+      : []
+  })
 
-  while (true) {
-    const { data, count, error } = await fetchFrom(rows.length)
-    if (error) return { data: rows, error }
-
-    rows.push(...(data ?? []))
-    if (!data?.length || rows.length >= (count ?? 0)) {
-      return { data: rows, error: null }
-    }
+  return {
+    emailedRate: leads.length > 0 ? waits.length / leads.length : null,
+    responseMs: median(waits)
   }
 }
 
-const PAGE_SIZE = 1000
-
-const countPerDay = (dates: string[], firstDay: number): DayCount[] => {
-  const counts = new Map<string, number>()
-  dates.forEach((date) => {
-    const day = new Date(date).toISOString().slice(0, 10)
-    counts.set(day, (counts.get(day) ?? 0) + 1)
-  })
-
-  return Array.from({ length: CHART_DAYS }, (_, index) => {
-    const day = new Date(firstDay + index * DAY_MS).toISOString().slice(0, 10)
-    return { day, count: counts.get(day) ?? 0 }
-  })
-}
-
-// Everyone on the team, including those who sent nothing, plus anyone else who
-// did (such as an admin), with the most emails first
-const countPerSender = (
-  actorIds: (string | null)[],
-  profiles: ProfileRow[]
-): SenderActivity[] => {
-  const counts = new Map<string | null, number>(
-    profiles
-      .filter((profile) => profile.role === "team")
-      .map((profile) => [profile.id, 0])
-  )
-  actorIds.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1))
-
-  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]))
-
-  return Array.from(counts, ([id, count]) => {
-    const profile = id ? profilesById.get(id) : undefined
-    return {
-      id,
-      name: profile?.full_name || profile?.email || "Unknown sender",
-      email: profile?.email ?? null,
-      count
-    }
-  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-}
-
-export const getAdminDashboard = async () => {
+export const getAdminDashboard = async (
+  rangeValue: DashboardRange,
+  userId: string | null
+) => {
   const supabase = getSupabaseAdminClient()
-  const now = Date.now()
-  const weekAgo = new Date(now - 7 * DAY_MS).toISOString()
-  const twoWeeksAgo = new Date(now - 14 * DAY_MS).toISOString()
-  const firstChartDay =
-    Math.floor(now / DAY_MS) * DAY_MS - (CHART_DAYS - 1) * DAY_MS
-
-  const countLeads = () =>
-    supabase.from("leads").select("id", { head: true, count: "exact" })
-
-  const countEmails = () =>
-    supabase
-      .from("lead_events")
-      .select("id", { head: true, count: "exact" })
-      .eq("event_type", "email_sent")
+  const period = getPeriod(rangeValue)
+  const since = new Date(period.previousStart).toISOString()
 
   const results = await Promise.all([
-    countLeads(),
-    countLeads().eq("status", "new"),
-    countLeads().gte("created_at", weekAgo),
-    countLeads().gte("created_at", twoWeeksAgo).lt("created_at", weekAgo),
-    fetchAll<{ created_at: string }>((offset) =>
+    fetchAll<LeadRow>((offset) =>
       supabase
         .from("leads")
-        .select("created_at", { count: "exact" })
-        .gte("created_at", new Date(firstChartDay).toISOString())
+        .select("id, created_at", { count: offset ? undefined : "exact" })
+        .gte("created_at", since)
         .order("created_at")
         .order("id")
         .range(offset, offset + PAGE_SIZE - 1)
     ),
-    countEmails(),
-    countEmails().gte("created_at", twoWeeksAgo).lt("created_at", weekAgo),
-    fetchAll<{ actor_id: string | null }>((offset) =>
+    fetchAll<EmailRow>((offset) =>
       supabase
         .from("lead_events")
-        .select("actor_id", { count: "exact" })
+        .select("actor_id, lead_id, created_at", {
+          count: offset ? undefined : "exact"
+        })
         .eq("event_type", "email_sent")
-        .gte("created_at", weekAgo)
+        .gte("created_at", since)
         .order("created_at")
         .order("id")
         .range(offset, offset + PAGE_SIZE - 1)
     ),
+    countNewLeads(),
+    countLateLeads(),
     supabase
-      .from("leads")
-      .select("id, name, email, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(RECENT_LEADS_LIMIT),
-    supabase.from("profiles").select("id, full_name, email, role")
+      .from("profiles")
+      .select("id, full_name, email, role, workspace_email_id"),
+    supabase
+      .from("workspace_emails")
+      .select("id", { head: true, count: "exact" })
+      .eq("is_active", false),
+    getLatestLeads(RECENT_LEADS_LIMIT)
   ])
 
   results.forEach(({ error }) => {
-    if (error) {
-      console.error("[admin-dashboard] failed to load data", error)
+    if (error) console.error("[admin-dashboard] failed to load data", error)
+  })
+
+  const [allLeads, allEmails, waiting, late, profiles, inactive, recentLeads] =
+    results
+
+  const leads = allLeads.data.filter(period.isCurrent)
+  const previousLeads = allLeads.data.filter(period.isPrevious)
+  const emails = allEmails.data.filter(period.isCurrent)
+  const previousEmails = allEmails.data.filter(period.isPrevious)
+
+  // Sorted by time, so the first one found is the first email
+  const firstEmails = new Map<string, number>()
+  allEmails.data.forEach((email) => {
+    if (email.lead_id && !firstEmails.has(email.lead_id)) {
+      firstEmails.set(email.lead_id, timeOf(email))
     }
   })
 
-  const [
-    totalLeads,
-    waitingLeads,
-    leadsThisWeek,
-    leadsLastWeek,
-    chartLeads,
-    totalEmails,
-    emailsLastWeek,
-    emailsThisWeek,
-    recentLeads,
-    profiles
-  ] = results
+  const people = profiles.data ?? []
+  const peopleById = new Map(people.map((person) => [person.id, person]))
+  const counts = new Map<string | null, number>()
+  emails.forEach(({ actor_id }) => {
+    const id = actor_id && peopleById.has(actor_id) ? actor_id : null
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+  })
+  const senders: SenderActivity[] = Array.from(counts, ([id, count]) => {
+    const person = id ? peopleById.get(id) : undefined
+    return {
+      id,
+      name: person?.full_name || person?.email || "Unknown sender",
+      count
+    }
+  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+  const team = people.filter((person) => person.role === "team")
+  const me = userId ? peopleById.get(userId) : undefined
 
   return {
-    totalLeads: totalLeads.count ?? 0,
-    waitingLeads: waitingLeads.count ?? 0,
-    leadsThisWeek: leadsThisWeek.count ?? 0,
-    leadsLastWeek: leadsLastWeek.count ?? 0,
-    leadsPerDay: countPerDay(
-      chartLeads.data.map((lead) => lead.created_at),
-      firstChartDay
+    // Some numbers are missing or too low
+    isIncomplete: results.some(({ error }) => error),
+    firstName: getFirstName(me?.full_name),
+    days: period.days,
+    leads: leads.length,
+    previousLeads: previousLeads.length,
+    emails: emails.length,
+    previousEmails: previousEmails.length,
+    waiting: waiting.count ?? 0,
+    response: getResponse(leads, firstEmails, period.now),
+    previousResponse: getResponse(
+      previousLeads,
+      firstEmails,
+      period.previousEnd
     ),
-    totalEmails: totalEmails.count ?? 0,
-    emailsThisWeek: emailsThisWeek.data.length,
-    emailsLastWeek: emailsLastWeek.count ?? 0,
-    senders: countPerSender(
-      emailsThisWeek.data.map((email) => email.actor_id),
-      (profiles.data ?? []) as ProfileRow[]
-    ),
-    recentLeads: (recentLeads.data ?? []) as RecentLead[]
+    attention: {
+      lateLeads: late.count ?? 0,
+      membersWithoutMailbox: team.filter((person) => !person.workspace_email_id)
+        .length,
+      inactiveMailboxes: inactive.count ?? 0
+    },
+    buckets: createBuckets(period, {
+      main: leads,
+      previous: previousLeads,
+      other: emails
+    }),
+    hours: countHours(leads),
+    senders,
+    teamSize: team.length,
+    quietMembers: team.filter((person) => !counts.has(person.id)).length,
+    recentLeads: recentLeads.data
   }
 }
+
+export type AdminDashboard = Awaited<ReturnType<typeof getAdminDashboard>>
