@@ -1,7 +1,7 @@
 -- Run with psql in an empty test database. Never targets existing leads.
 \set ON_ERROR_STOP on
 begin;
-create table public.leads (email text unique, phone text);
+create table public.leads (email text, phone text);
 insert into public.leads values ('Old@Example.com', '+48 (123) 456-789'),
                                 ('other@example.com', '48123456789');
 \ir ../migrations/20261229000100_prevent_duplicate_leads.sql

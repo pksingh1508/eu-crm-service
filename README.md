@@ -39,7 +39,7 @@ All fields except `name` are optional.
 
 Email matching ignores case and surrounding spaces. New addresses are stored in lowercase. Phone matching compares the full number with country code, ignoring punctuation, spaces and an international `00` prefix. Missing identifiers are skipped.
 
-Apply [the duplicate prevention migration](supabase/migrations/20261229000100_prevent_duplicate_leads.sql) in Supabase before deployment. The insert trigger serializes submissions sharing either identifier and skips duplicates without modifying historical leads. Keep the existing unique constraint on `leads.email`.
+Apply [the duplicate prevention migration](supabase/migrations/20261229000100_prevent_duplicate_leads.sql) in Supabase before deployment. The insert trigger serializes submissions sharing either identifier and skips duplicates without modifying historical leads. The route uses a plain insert and does not require a unique constraint on `leads.email`.
 
 ## Send Email API (Authenticated)
 

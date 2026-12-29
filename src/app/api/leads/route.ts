@@ -163,7 +163,7 @@ export const POST = async (request: Request) => {
   // The database trigger skips concurrent duplicates, returning no inserted row.
   const { data: inserted, error } = await supabase
     .from("leads")
-    .upsert(lead, { onConflict: "email", ignoreDuplicates: true })
+    .insert(lead)
     .select();
 
   if (error) {
