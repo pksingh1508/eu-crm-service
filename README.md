@@ -33,11 +33,13 @@ All fields except `name` are optional.
 ### Responses
 
 - `201 Created` when a new lead is stored.
-- `200 OK` when an existing lead (matched by email) is updated.
+- `409 Conflict` with `{"status":"duplicate"}` when either the email or the phone number already exists. The original lead stays unchanged.
 - `400 Bad Request` if validation fails.
 - `401 Unauthorized` if the API key is missing or invalid.
 
-Every successful ingest operation logs a corresponding `lead_events` entry (`created` or `updated`) capturing the payload metadata.
+Email matching ignores case and surrounding spaces. New addresses are stored in lowercase. Phone matching compares the full number with country code, ignoring punctuation, spaces and an international `00` prefix. Missing identifiers are skipped.
+
+Apply [the duplicate prevention migration](supabase/migrations/20261229000100_prevent_duplicate_leads.sql) in Supabase before deployment. The insert trigger serializes submissions sharing either identifier and skips duplicates without modifying historical leads. Keep the existing unique constraint on `leads.email`.
 
 ## Send Email API (Authenticated)
 

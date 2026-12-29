@@ -65,6 +65,9 @@ const serverErrorResponse = () =>
     { status: 500 }
   );
 
+const duplicateResponse = () =>
+  NextResponse.json({ status: "duplicate" }, { status: 409 });
+
 export const POST = async (request: Request) => {
   const apiKey =
     request.headers.get(AUTH_HEADER) ?? request.headers.get("authorization");
@@ -102,13 +105,19 @@ export const POST = async (request: Request) => {
   const payload = parsed.data;
   const supabase = getSupabaseAdminClient();
 
-  let existingLeadId: string | null = null;
+  const email = payload.email?.toLowerCase() ?? null;
 
-  if (payload.email) {
+  const phone = payload.phone || null;
+  const digits = phone?.replace(/\D/g, "").replace(/^00/, "");
+  if (phone && !digits) return badRequestResponse("Invalid phone number.");
+
+  // Older leads kept their original capitalization. Match literal underscores.
+  if (email) {
     const { data: existingLead, error: lookupError } = await supabase
       .from("leads")
       .select("id")
-      .eq("email", payload.email)
+      .ilike("email", email.replace(/[%_]/g, "\\$&"))
+      .limit(1)
       .maybeSingle();
 
     if (lookupError) {
@@ -116,71 +125,57 @@ export const POST = async (request: Request) => {
       return serverErrorResponse();
     }
 
-    existingLeadId = existingLead?.id ?? null;
+    if (existingLead) return duplicateResponse();
   }
 
-  const upsertPayload = {
-    ...(existingLeadId ? { id: existingLeadId } : {}),
+  // Match existing formatted numbers even before the database trigger is installed.
+  // Only digits enter the regex. Anchor both ends to avoid matching a suffix.
+  if (digits) {
+    const separator = "[^0-9]*";
+    const pattern = `^${separator}(0${separator}0${separator})?${digits.split("").join(separator)}${separator}$`;
+    const { data: match, error } = await supabase
+      .from("leads")
+      .select("id")
+      .filter("phone", "match", pattern)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.error("[lead-ingestion] phone lookup failed", error);
+      return serverErrorResponse();
+    }
+    if (match) return duplicateResponse();
+  }
+
+  const lead = {
     name: payload.name,
-    email: payload.email ?? null,
+    email,
     company: payload.company ?? null,
-    phone: payload.phone ?? null,
+    phone,
     notes: payload.notes ?? null,
     message: payload.message ?? null,
-    // Every form submission is a new application. A lead that fills in the
-    // form again goes back to "new" and "Sent by" is cleared, so the team
-    // knows to email them again (earlier emails stay in the lead's history).
     status: payload.status ?? "new",
     send_by: null,
     source: payload.source ?? null,
     assigned_to: payload.assignedTo ?? null
   };
 
-  const { data: upsertedLead, error: upsertError } = await supabase
+  // The database trigger skips concurrent duplicates, returning no inserted row.
+  const { data: inserted, error } = await supabase
     .from("leads")
-    .upsert(upsertPayload)
-    .select()
-    .maybeSingle();
+    .upsert(lead, { onConflict: "email", ignoreDuplicates: true })
+    .select();
 
-  if (upsertError || !upsertedLead) {
-    console.error("[lead-ingestion] upsert failed", upsertError);
+  if (error) {
+    console.error("[lead-ingestion] insert failed", error);
     return serverErrorResponse();
   }
 
-  // const eventPayload = {
-  //   ingestedAt: new Date().toISOString(),
-  //   source: payload.source ?? null,
-  //   origin: "api.leads",
-  //   request: {
-  //     name: payload.name,
-  //     email: payload.email ?? null,
-  //     company: payload.company ?? null,
-  //     phone: payload.phone ?? null,
-  //     notes: payload.notes ?? null,
-  //     status: payload.status ?? null,
-  //     assignedTo: payload.assignedTo ?? null
-  //   }
-  // };
+  const createdLead = inserted[0];
+  if (!createdLead) return duplicateResponse();
 
-  // const { error: eventError } = await supabase.from("lead_events").insert({
-  //   lead_id: upsertedLead.id,
-  //   actor_id: null,
-  //   workspace_email_id: null,
-  //   event_type: eventType,
-  //   payload: eventPayload
-  // });
-
-  // if (eventError) {
-  //   console.error("[lead-ingestion] event insert failed", eventError);
-  // }
-
-  const eventType = "created";
-  const responseBody = {
-    lead: upsertedLead,
-    status: eventType
-  };
-
-  return NextResponse.json(responseBody, {
-    status: existingLeadId ? 200 : 201
-  });
+  return NextResponse.json(
+    { lead: createdLead, status: "created" },
+    { status: 201 }
+  );
 };
